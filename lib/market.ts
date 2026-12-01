@@ -647,9 +647,15 @@ export async function getQuote(symbol: string, opts?: { withFundamentals?: boole
   }
 }
 
-export async function getQuotes(symbols: string[]): Promise<Quote[]> {
+export async function getQuotes(
+  symbols: string[],
+  opts?: { withFundamentals?: boolean },
+): Promise<Quote[]> {
   if (symbols.length === 0) return []
-  const results = await Promise.all(symbols.map((s) => getQuote(s, { withFundamentals: true })))
+  // Summary/ticker surfaces only need price and movement. Callers must opt in
+  // to the extra quote-statistics and company-profile requests when needed.
+  const withFundamentals = opts?.withFundamentals ?? true
+  const results = await Promise.all(symbols.map((s) => getQuote(s, { withFundamentals })))
   return results.filter((q): q is Quote => q !== null)
 }
 

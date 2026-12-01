@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   const region: Region = VALID_REGIONS.includes(raw) ? raw : "GLOBAL"
   const config = REGION_CONFIG[region]
 
-  const quotes = await getQuotes(config.watchlist)
+  const quotes = await getQuotes(config.watchlist, { withFundamentals: false })
   if (quotes.length === 0) {
     return NextResponse.json({ summary: "", movers: [], region })
   }

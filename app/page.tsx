@@ -27,7 +27,7 @@ const CAPABILITIES = [
 ]
 
 export default async function HomePage() {
-  const quotes = await getQuotes(["AAPL", "MSFT", "NVDA", "TSLA", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "GOOGL", "AMZN", "META"]).catch(() => [])
+  const quotes = await getQuotes(["AAPL", "MSFT", "NVDA", "TSLA", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "GOOGL", "AMZN", "META"], { withFundamentals: false }).catch(() => [])
 
   return (
     <>

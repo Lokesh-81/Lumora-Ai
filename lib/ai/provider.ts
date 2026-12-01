@@ -364,17 +364,33 @@ export class AiOverloadedError extends Error {
 
 type CacheEntry<T> = { value: T; at: number }
 const cache = new Map<string, CacheEntry<unknown>>()
+const pendingCache = new Map<string, Promise<unknown>>()
 
 async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = cache.get(key) as CacheEntry<T> | undefined
   if (hit && Date.now() - hit.at < ttlMs) return hit.value
-  const value = await fn()
-  cache.set(key, { value, at: Date.now() })
-  if (cache.size > 500) {
-    const oldest = [...cache.entries()].sort((a, b) => a[1].at - b[1].at).slice(0, 100)
-    for (const [k] of oldest) cache.delete(k)
-  }
-  return value
+  if (hit) cache.delete(key)
+
+  // Coalesce concurrent identical requests so one warm instance does not send
+  // duplicate model calls when several visitors load the same market summary.
+  const pending = pendingCache.get(key) as Promise<T> | undefined
+  if (pending) return pending
+
+  const request = fn()
+    .then((value) => {
+      cache.set(key, { value, at: Date.now() })
+      if (cache.size > 500) {
+        const oldest = [...cache.entries()].sort((a, b) => a[1].at - b[1].at).slice(0, 100)
+        for (const [k] of oldest) cache.delete(k)
+      }
+      return value
+    })
+    .finally(() => {
+      pendingCache.delete(key)
+    })
+
+  pendingCache.set(key, request)
+  return request
 }
 
 export const CHAT_SYSTEM = `You are Lumora, a knowledgeable, calm market-intelligence assistant. You help users understand stocks, indices, crypto, indicators, portfolio strategy, and financial concepts in plain, honest language.

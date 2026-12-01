@@ -38,7 +38,7 @@ export default async function DashboardPage() {
     getWatchlistView(userId).catch(() => []),
     getNotifications().catch(() => []),
     getSavedAnalyses().catch(() => []),
-    getQuotes(INDEX_SYMBOLS).catch(() => []),
+    getQuotes(INDEX_SYMBOLS, { withFundamentals: false }).catch(() => []),
   ])
 
   const indices = (indexQuotes || []).map((q: any) => ({

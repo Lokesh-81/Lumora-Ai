@@ -887,14 +887,14 @@ export async function sendOtpEmail({ email, name, otp, type }: { email: string; 
   const { subject, html, text } = buildOtpEmail({ email, name, otp, type })
   const correlationId = createCorrelationId()
 
-  console.log("[EMAIL] sendOtpEmail", JSON.stringify({ correlationId, email, type, provider: getActiveProviderName() }))
+  console.log("[EMAIL] sendOtpEmail", JSON.stringify({ correlationId, type, provider: getActiveProviderName() }))
 
   const result = await sendEmail({ to: email, subject, html, text })
   lastLog = result
 
   if (!result.success) {
     console.warn(
-      `[EMAIL] OTP email not delivered (provider ${getActiveProviderName()}): ${result.error}`,
+      `[EMAIL] OTP email not delivered (provider ${getActiveProviderName()})`,
     )
     return { success: false, messageId: result.messageId, correlationId, accepted: result.accepted, error: result.error }
   }

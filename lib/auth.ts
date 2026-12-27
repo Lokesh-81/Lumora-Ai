@@ -1,5 +1,6 @@
 import "server-only"
 
+import { AsyncLocalStorage } from "node:async_hooks"
 import { betterAuth } from "better-auth"
 import { emailOTP } from "better-auth/plugins"
 import { pool } from "@/lib/db"
@@ -102,6 +103,10 @@ for (const raw of (process.env.BETTER_AUTH_TRUSTED_ORIGINS || "").split(",")) {
 
 const TRUSTED_ORIGINS = [...trustedOriginSet]
 
+// Better Auth catches delivery errors internally. Track delivery per request so
+// the HTTP wrapper can distinguish an SMTP failure from a successful send.
+export const otpDelivery = new AsyncLocalStorage<{ failed: boolean }>()
+
 const _auth = betterAuth({
   database: pool,
   secret: BETTER_AUTH_SECRET,
@@ -109,6 +114,7 @@ const _auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: false,
+    revokeSessionsOnPasswordReset: true,
   },
   emailVerification: {
     sendOnSignUp: false,
@@ -118,14 +124,20 @@ const _auth = betterAuth({
   plugins: [
     emailOTP({
       otpLength: 6,
-      expiresIn: 600,
+      storeOTP: "hashed",
+      allowedAttempts: 5,
+      disableSignUp: true,
+      expiresIn: 300,
       sendVerificationOnSignUp: false,
       async sendVerificationOTP({ email, otp, type }) {
         const emailType = type === "forget-password" ? "reset" : "verification"
         try {
-          await sendOtpEmail({ email, otp, type: emailType })
-        } catch (e) {
-          console.warn("[Lumora Auth] OTP email delivery failed:", (e as Error)?.message)
+          const result = await sendOtpEmail({ email, otp, type: emailType })
+          if (!result.success) throw new Error("OTP email delivery unavailable")
+        } catch (error) {
+          const delivery = otpDelivery.getStore()
+          if (delivery) delivery.failed = true
+          throw error
         }
       },
     }),

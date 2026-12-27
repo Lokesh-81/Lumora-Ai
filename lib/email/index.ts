@@ -57,8 +57,13 @@ export async function sendEmail(opts: SendEmailOptions): Promise<SendEmailLog> {
     error: null,
   }
 
-  console.log("[EMAIL:SEND]", JSON.stringify({ correlationId, to, provider: provider.name, subject: opts.subject, retries: MAX_RETRIES }))
+  console.log("[EMAIL:SEND]", JSON.stringify({ correlationId, provider: provider.name, retries: MAX_RETRIES }))
 
+  if (provider.name === "console") {
+    const unavailable = createLog({ ...log, error: "SMTP is not configured" })
+    recordEmailLog(unavailable)
+    return unavailable
+  }
   let lastLog: SendEmailLog = log
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
@@ -74,12 +79,12 @@ export async function sendEmail(opts: SendEmailOptions): Promise<SendEmailLog> {
       if (result.success) {
         const finalLog = createLog(attemptLog)
         recordEmailLog(finalLog)
-        console.log("[EMAIL:SUCCESS]", JSON.stringify(finalLog))
+        console.log("[EMAIL:SUCCESS]", JSON.stringify({correlationId, provider: provider.name, success: finalLog.success, latency: finalLog.latency, retryCount: finalLog.retryCount}))
         return finalLog
       }
 
       attemptLog.error = `Provider returned rejected recipients: ${result.rejected.join(", ")}`
-      console.error("[EMAIL:REJECTED]", JSON.stringify(createLog(attemptLog)))
+      console.error("[EMAIL:REJECTED]", JSON.stringify({correlationId, provider: provider.name, success:false, retryCount:attemptLog.retryCount}))
       lastLog = attemptLog
 
       if (attempt < MAX_RETRIES - 1) {
@@ -89,7 +94,7 @@ export async function sendEmail(opts: SendEmailOptions): Promise<SendEmailLog> {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       attemptLog.error = msg
-      console.error("[EMAIL:ERROR]", JSON.stringify(createLog(attemptLog)))
+      console.error("[EMAIL:ERROR]", JSON.stringify({correlationId, provider: provider.name, success:false, retryCount:attemptLog.retryCount}))
       lastLog = attemptLog
 
       if (attempt < MAX_RETRIES - 1) {
@@ -101,6 +106,6 @@ export async function sendEmail(opts: SendEmailOptions): Promise<SendEmailLog> {
 
   const finalFailedLog = createLog(lastLog)
   recordEmailLog(finalFailedLog)
-  console.error("[EMAIL:FAILED]", JSON.stringify(finalFailedLog))
+  console.error("[EMAIL:FAILED]", JSON.stringify({correlationId, provider: provider.name, success:false}))
   return finalFailedLog
 }

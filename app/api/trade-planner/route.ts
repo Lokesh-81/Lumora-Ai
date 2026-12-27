@@ -1,36 +1,20 @@
 import { NextResponse } from "next/server"
 import { generateText } from "@/lib/ai/provider"
 import { AiConfigError, AiBillingError, getAiErrorDiagnostic } from "@/lib/ai/provider"
-import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
+import { verifiedAiUser, consumeAiBudget } from "@/lib/ai-budget"
+import { readJson, tradeSchema } from "@/lib/security-policy"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
 
 export async function POST(req: Request) {
-  const rateLimitResponse1 = await enforceRateLimit(`trade-planner:${clientIp(req)}`, 10, 60_000)
-  if (rateLimitResponse1) return rateLimitResponse1
-
-  let body: {
-    symbol: string
-    buyPrice: number
-    quantity: number
-    budget: number
-    target: number
-    stopLoss: number
-    holdingPeriod: string
-    riskLevel?: string
-  }
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 })
-  }
-
-  const { symbol, buyPrice, quantity, budget, target, stopLoss, holdingPeriod, riskLevel } = body
-  if (!symbol || !buyPrice || !quantity) {
-    return NextResponse.json({ error: "Symbol, buy price, and quantity are required." }, { status: 400 })
-  }
-
+  const caller=await verifiedAiUser(req)
+  if("response" in caller)return caller.response
+  const parsed=await readJson(req,tradeSchema)
+  if(!parsed.ok)return parsed.response
+  const quota=await consumeAiBudget(caller.userId)
+  if(quota)return quota
+  const {symbol,buyPrice,quantity,budget,target,stopLoss,holdingPeriod,riskLevel}=parsed.data
   const investmentRequired = buyPrice * quantity
   const potentialProfit = target ? (target - buyPrice) * quantity : 0
   const potentialLoss = stopLoss ? (stopLoss - buyPrice) * quantity : 0

@@ -1,0 +1,7 @@
+"use client"
+import {useState} from "react"
+import {useRouter} from "next/navigation"
+export function AdminVerification({configured}:{configured:boolean}){
+ const [code,setCode]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);const router=useRouter()
+ return <section className="glass max-w-md p-7 space-y-4"><h2 className="heading">Admin verification</h2><p className="body-sm">Enter the six-digit code from your authenticator app. Access expires after ten minutes.</p>{!configured?<p role="alert">Administrator MFA is not configured. Contact the project owner to enroll securely.</p>:<form className="space-y-4" onSubmit={async e=>{e.preventDefault();setBusy(true);setError("");try{const r=await fetch("/api/admin/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});const j=await r.json();if(!r.ok)throw Error(j.error||"Verification failed.");router.refresh()}catch(e){setError(e instanceof Error?e.message:"Verification failed.")}finally{setBusy(false)}}}><label className="block">Authenticator code<input autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className="input w-full mt-2" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} required/></label>{error&&<p role="alert">{error}</p>}<button className="cin-btn cin-primary" disabled={busy||code.length!==6}>{busy?"Verifying…":"Verify"}</button></form>}</section>
+}

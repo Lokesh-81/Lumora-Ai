@@ -62,7 +62,7 @@ const chapters=[
   {id:"options",label:"Options AI",title:"Study the contract.",desc:"Explore strike ladders, expiries, open interest and volatility. Distinguish market quotes from theoretical estimates.",href:"/options-analysis",cta:"Explore options"},
 ]
 function Screenshot({id}:{id:string}) {
-  return <><img className="cin-shot cin-shot-light" src={`/lumora/${id}.jpg`} width={1348} height={926} alt={`Illustrative ${id} workspace in ivory theme`} draggable={false}/><img className="cin-shot cin-shot-dark" src={`/lumora/${id}-dark.jpg`} width={1348} height={926} alt={`Illustrative ${id} workspace in dark theme`} draggable={false}/></>
+  return <><img className="cin-shot cin-shot-light" src={`/lumora/${id}.webp`} width={1348} height={926} alt={`Illustrative ${id} workspace in porcelain theme`} loading="lazy" decoding="async" draggable={false}/><img className="cin-shot cin-shot-dark" src={`/lumora/${id}-dark.webp`} width={1348} height={926} alt={`Illustrative ${id} workspace in dark theme`} loading="lazy" decoding="async" draggable={false}/></>
 }
 function PlaneScreen({id}:{id:string}) {
   return <><div className="cin-window"><span><i/><i/><i/></span><b>lumoraai.in / {id}</b><small>Interface preview</small></div><Screenshot id={id}/></>

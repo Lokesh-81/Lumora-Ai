@@ -7,7 +7,6 @@ import { motion, AnimatePresence } from "motion/react"
 import { authClient } from "@/lib/auth-client"
 import { GoogleIcon, YahooIcon, AppleIcon } from "./provider-icons"
 import { Loader2, Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react"
-import { recordAgreement } from "@/app/actions/agreement"
 import { LumoraMark } from "@/components/lumora-mark"
 
 type Provider = "google" | "yahoo" | "apple"
@@ -77,10 +76,6 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
           const errMsg = (result.error as Record<string, unknown>).message || (result.error as Record<string, unknown>).error || "Could not create account."
           const isDuplicate = (result.error as Record<string, unknown>).status === 409 || String(errMsg).toLowerCase().includes("already exists")
           throw new Error(isDuplicate ? "An account with this email already exists" : String(errMsg))
-        }
-        const userId = (result.data as any)?.user?.id
-        if (userId) {
-          try { await recordAgreement(userId) } catch { /* best-effort */ }
         }
         router.push(`/verify-email?email=${encodeURIComponent(email)}`)
       } else {

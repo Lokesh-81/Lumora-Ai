@@ -1,7 +1,7 @@
-import nodemailer from "nodemailer"
+import nodemailer, { type Transporter } from "nodemailer"
 import type { EmailProvider, SendEmailOptions, SendEmailResult } from "../adapter"
 
-let transporter: nodemailer.Transporter | null = null
+let transporter: Transporter | null = null
 let poolReady = false
 
 function getConfig() {
@@ -25,21 +25,22 @@ function getConfig() {
   return { host, port, secure, user, pass, from }
 }
 
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Transporter {
   if (transporter) return transporter
   const cfg = getConfig()
   if (!cfg) {
     console.error("[SMTP] getTransporter() failed — SMTP not configured")
     throw new Error("SMTP not configured")
   }
-  console.log("[SMTP] Creating transporter", JSON.stringify({ host: cfg.host, port: cfg.port, secure: cfg.secure, user: cfg.user }))
+  console.log("[SMTP] Creating transporter", JSON.stringify({ host: cfg.host, port: cfg.port, secure: cfg.secure }))
   transporter = nodemailer.createTransport({
     host: cfg.host,
     port: cfg.port,
     secure: cfg.secure,
+    requireTLS: !cfg.secure,
     auth: { user: cfg.user, pass: cfg.pass },
     pool: true,
-    maxConnections: 5,
+    maxConnections: 2,
     maxMessages: 100,
     rateDelta: 1000,
     rateLimit: 10,
@@ -79,7 +80,7 @@ async function verifyConnection(): Promise<void> {
     if (cfg) {
       if (responseCode === 535 || responseCode === 530 || (typeof response === "string" && (response.includes("535") || response.includes("530") || response.toLowerCase().includes("auth")))) {
         console.error("[SMTP ERROR] Authentication rejected by Gmail. Check SMTP_USER and App Password:")
-        console.error("[SMTP ERROR]   SMTP_USER =", cfg.user)
+        console.error("[SMTP ERROR] Check the configured SMTP account.")
         console.error("[SMTP ERROR]   App Password valid? If using 2FA, generate an App Password at https://myaccount.google.com/apppasswords")
         console.error("[SMTP ERROR]   Regular Gmail passwords do NOT work — must use App Password")
       }
@@ -127,7 +128,7 @@ export const gmailProvider: EmailProvider = {
 
     const plainText = opts.text || stripHtmlToText(opts.html)
 
-    console.log("[SMTP] Sending mail (multipart/alternative)", JSON.stringify({ to: opts.to, subject: opts.subject }))
+    console.log("[SMTP] Sending mail (multipart/alternative)", JSON.stringify({ provider: "smtp" }))
     try {
       const info = await transporter!.sendMail({
         from: cfg.from,
@@ -144,10 +145,10 @@ export const gmailProvider: EmailProvider = {
         },
       })
 
-      console.log("[SMTP] sendMail() success", JSON.stringify({ messageId: info.messageId, accepted: info.accepted, rejected: info.rejected }))
+      console.log("[SMTP] sendMail() success", JSON.stringify({ accepted: info.accepted?.length ?? 0, rejected: info.rejected?.length ?? 0 }))
 
       return {
-        success: info.rejected.length === 0,
+        success: (info.rejected?.length ?? 0) === 0,
         messageId: info.messageId || null,
         provider: "gmail",
         latency: Date.now() - start,
@@ -172,7 +173,7 @@ export const gmailProvider: EmailProvider = {
 
       if (responseCode === 535 || responseCode === 530 || (typeof response === "string" && (response.includes("535") || response.includes("530") || response.toLowerCase().includes("auth")))) {
         console.error("[SMTP ERROR] Authentication rejected by Gmail. Check SMTP_USER and App Password:")
-        console.error("[SMTP ERROR]   SMTP_USER =", cfg.user)
+        console.error("[SMTP ERROR] Check the configured SMTP account.")
         console.error("[SMTP ERROR]   App Password valid? Generate at https://myaccount.google.com/apppasswords")
       }
 

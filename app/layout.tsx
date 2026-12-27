@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next"
-import { cookies } from "next/headers"
 import { ThemeProvider } from "@/components/theme-provider"
+import { CommandPalette } from "@/components/command-palette"
 import { PageTransition } from "@/components/page-transition"
-import { getFullUser } from "@/lib/session"
 import type { ReactNode } from "react"
 import "./globals.css"
 import "./cinematic.css"
@@ -137,33 +136,21 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fffdf5" },
-    { media: "(prefers-color-scheme: dark)", color: "#101010" },
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+    { media: "(prefers-color-scheme: dark)", color: "#090909" },
   ],
 }
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: ReactNode
 }) {
-  const cookieTheme = (await cookies()).get("lumora-theme")?.value
-  const fullUser = await getFullUser().catch(() => null)
-
-  let activeTheme: "dark" | "light" = "light"
-
-  if (fullUser?.theme && (fullUser.theme === "dark" || fullUser.theme === "light")) {
-    activeTheme = fullUser.theme as "dark" | "light"
-  } else if (cookieTheme === "dark" || cookieTheme === "light") {
-    activeTheme = cookieTheme as "dark" | "light"
-  } else {
-    activeTheme = "light"
-  }
-
+  const activeTheme = "light"
   return (
     <html
       lang="en"
-      className={activeTheme === "dark" ? "dark dark-root" : "light-root"}
+      className="light-root"
       suppressHydrationWarning
     >
       <head>
@@ -180,6 +167,7 @@ export default async function RootLayout({
         />
         <ThemeProvider initial={activeTheme}>
           <PageTransition>{children}</PageTransition>
+          <CommandPalette />
         </ThemeProvider>
       </body>
     </html>

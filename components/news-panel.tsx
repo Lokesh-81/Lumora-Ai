@@ -1,6 +1,7 @@
 "use client"
 
-import { memo } from "react"
+import { memo, useState, useEffect } from "react"
+import { useSession } from "@/lib/auth-client"
 import useSWR from "swr"
 import { Newspaper, ExternalLink, TrendingUp, TrendingDown, Minus, Loader2 } from "lucide-react"
 
@@ -33,13 +34,19 @@ const SENTIMENT: Record<Sentiment, { label: string; cls: string; Icon: typeof Tr
 }
 
 function NewsPanelBase({ symbol }: { symbol: string }) {
-  const { data, isLoading } = useSWR<{ items: NewsItem[]; overall: Sentiment; summary?: string }>(
+  type Result={items:NewsItem[];overall:Sentiment;summary?:string;analyzed?:boolean}
+  const {data:session}=useSession()
+  const [analysis,setAnalysis]=useState<(Result & {symbol:string})|null>(null),[analyzing,setAnalyzing]=useState(false),[failure,setFailure]=useState("")
+  useEffect(()=>{setAnalysis(null);setFailure("")},[symbol])
+  const { data: headlines, isLoading } = useSWR<Result>(
     `/api/news?symbol=${encodeURIComponent(symbol)}`,
     fetcher,
     { revalidateOnFocus: false, dedupingInterval: 60000 },
   )
 
+  const data=analysis?.symbol===symbol?analysis:headlines
   const items = data?.items ?? []
+  async function analyze(){setAnalyzing(true);setFailure("");try{const res=await fetch("/api/news",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol})});const j=await res.json();if(!res.ok)throw Error(j.error||"Analysis failed");setAnalysis({...j,symbol})}catch(e){setFailure(e instanceof Error?e.message:"Analysis failed.")}finally{setAnalyzing(false)}}
   const overall = data?.overall ?? "neutral"
   const OverallIcon = SENTIMENT[overall].Icon
 
@@ -52,10 +59,10 @@ function NewsPanelBase({ symbol }: { symbol: string }) {
           </span>
           <div>
             <h3 className="font-heading text-sm font-medium text-foreground">News &amp; AI Sentiment</h3>
-            <p className="text-xs text-muted-foreground">Real headlines, classified by Lumora AI</p>
+            <p className="text-xs text-muted-foreground">Recent published headlines. AI sentiment on demand.</p>
           </div>
         </div>
-        {items.length > 0 && (
+        {items.length > 0 && data?.analyzed && (
           <span className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${SENTIMENT[overall].cls}`}>
             <OverallIcon className="h-3.5 w-3.5" />
             {SENTIMENT[overall].label}
@@ -63,6 +70,7 @@ function NewsPanelBase({ symbol }: { symbol: string }) {
         )}
       </div>
 
+      {items.length>0&&!data?.analyzed&&<div className="mt-4 flex items-center gap-3">{session?.user?.emailVerified?<button className="cin-btn" disabled={analyzing} onClick={analyze}>{analyzing?"Analyzing…":"Analyze sentiment"}</button>:<a href="/sign-in" className="cin-btn">Sign in for AI sentiment</a>}<span className="text-xs text-muted-foreground">No AI analysis requested yet.</span></div>}{failure&&<p role="alert" className="mt-2 text-sm">{failure}</p>}
       {data?.summary && <p className="mt-4 text-sm text-pretty text-muted-foreground">{data.summary}</p>}
 
       <div className="mt-4">
@@ -78,7 +86,7 @@ function NewsPanelBase({ symbol }: { symbol: string }) {
             </div>
             <p className="text-sm font-medium text-foreground">No Breaking News Available</p>
             <p className="mt-1 text-xs text-muted-foreground max-w-sm">
-              No recent news articles detected for {symbol}. Market sentiment remains stable based on technical parameters.
+              No recent news articles detected for {symbol}. Sentiment is unavailable.
             </p>
           </div>
         ) : (
@@ -101,10 +109,10 @@ function NewsPanelBase({ symbol }: { symbol: string }) {
                           className="inline-block h-2 w-2 shrink-0 rounded-full"
                           style={{ backgroundColor: dotColor, boxShadow: `0 0 8px ${dotColor}` }}
                         />
-                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${s.cls}`}>
+                        {data?.analyzed&&<span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${s.cls}`}>
                           <s.Icon className="h-3 w-3" />
                           {s.label}
-                        </span>
+                        </span>}
                         <span className="truncate text-[11px] text-muted-foreground">
                           {n.publisher} · {relativeTime(n.publishedAt)}
                         </span>

@@ -390,7 +390,7 @@ export function ChatClient() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ conversationId: convId, message: content, history, symbol: symbol || undefined, timeframe }),
+        body: JSON.stringify({ conversationId: convId, message: content, history: history.slice(-12), symbol: symbol || undefined, timeframe }),
         signal: controller.signal,
       })
 

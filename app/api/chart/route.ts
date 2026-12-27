@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server"
+import { cachedPublic,publicData,noStoreError } from "@/lib/public-cache"
+import { symbolSchema } from "@/lib/security-policy"
 import { getChart } from "@/lib/market"
 import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
 
@@ -21,9 +22,11 @@ export async function GET(req: Request) {
   if (rateLimitResponse1) return rateLimitResponse1
 
   const { searchParams } = new URL(req.url)
-  const symbol = searchParams.get("symbol") ?? ""
+  const parsed=symbolSchema.safeParse(searchParams.get("symbol"))
+  if(!parsed.success||[...searchParams.keys()].some(k=>k!=="symbol"&&k!=="range"))return noStoreError("Invalid symbol")
+  const symbol=parsed.data.toUpperCase()
   const range = searchParams.get("range") ?? "1mo"
-  const interval = RANGE_INTERVAL[range] ?? "1d"
-  const candles = await getChart(symbol, range, interval)
-  return NextResponse.json({ candles })
+  if(!Object.hasOwn(RANGE_INTERVAL,range))return noStoreError("Invalid range")
+  const interval=RANGE_INTERVAL[range],ttl=range==="1d"?60:300
+  try{const candles=await cachedPublic("chart",JSON.stringify([symbol,range]),ttl,()=>getChart(symbol,range,interval));return publicData({candles},ttl)}catch{return noStoreError("Chart temporarily unavailable.",503)}
 }

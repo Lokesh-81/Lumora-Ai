@@ -5,14 +5,15 @@ export const consoleProvider: EmailProvider = {
 
   async sendEmail(opts: SendEmailOptions): Promise<SendEmailResult> {
     const start = Date.now()
-    console.log("[EMAIL:CONSOLE]", JSON.stringify({ to: opts.to, subject: opts.subject, htmlLength: opts.html.length }))
+    console.warn("[EMAIL:CONSOLE] No message delivered: SMTP is not configured")
     return {
-      success: true,
+      success: false,
       messageId: `console-${Date.now()}`,
       provider: "console",
       latency: Date.now() - start,
-      accepted: [opts.to],
+      accepted: [],
       rejected: [],
+      error: "SMTP is not configured",
     }
   },
 }

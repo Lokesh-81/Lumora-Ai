@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import { db } from "@/lib/db"
 import { user } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
+import { cache } from "react"
 
 /** Returns the full session (or null) for server components / route handlers.
  *  The database schema is created solely by Drizzle migrations (run at deploy
@@ -14,13 +15,13 @@ import { eq } from "drizzle-orm"
  *  render" page). An invalid session is semantically "not authenticated", so we
  *  return null and let the caller redirect to sign-in. This is the root-cause
  *  fix for the profile Server Component crash, not an error we swallow blindly. */
-export async function getSession() {
+export const getSession = cache(async function getSession() {
   try {
     return await auth.api.getSession({ headers: await headers() })
   } catch {
     return null
   }
-}
+})
 
 /** Returns the current user, or null if unauthenticated. */
 export async function getCurrentUser() {
@@ -31,7 +32,7 @@ export async function getCurrentUser() {
 /** Returns the current user id, throwing if unauthenticated. Use in actions. */
 export async function getUserId() {
   const session = await getSession()
-  if (!session?.user) throw new Error("Unauthorized")
+  if (!session?.user || !session.user.emailVerified) throw new Error("Unauthorized")
   return session.user.id
 }
 

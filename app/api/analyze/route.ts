@@ -2,7 +2,8 @@ import { NextResponse } from "next/server"
 import { buildInstrumentContext } from "@/lib/context"
 import { generateAnalysis, getAiErrorDiagnostic, DISCLAIMER, AiConfigError, AiBillingError, AiOverloadedError } from "@/lib/ai/provider"
 import type { ReasoningObject } from "@/lib/ai/engine/reasoning"
-import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
+import { verifiedAiUser, consumeAiBudget } from "@/lib/ai-budget"
+import { readJson, analyzeSchema } from "@/lib/security-policy"
 import { logActivity } from "@/app/actions/activity"
 
 export const runtime = "nodejs"
@@ -16,22 +17,13 @@ function log(..._args: unknown[]) {
 export async function POST(req: Request) {
   log("=== AI ANALYSIS REQUEST ===")
 
-  const rateLimitResponse1 = await enforceRateLimit(`analyze:${clientIp(req)}`, 15, 60_000)
-  if (rateLimitResponse1) return rateLimitResponse1
-
-  let body: { symbol?: string; horizon?: string }
-  try {
-    body = await req.json()
-    log("Request body:", body)
-  } catch {
-    log("Invalid request body")
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 })
-  }
-  const symbol = body.symbol?.trim()
-  const horizon = body.horizon?.trim() || "swing"
-  if (!symbol) return NextResponse.json({ error: "Missing symbol" }, { status: 400 })
-  if (symbol.length > 100) return NextResponse.json({ error: "Invalid symbol" }, { status: 400 })
-  log("Symbol:", symbol, "Horizon:", horizon)
+  const caller=await verifiedAiUser(req)
+  if("response" in caller)return caller.response
+  const parsed=await readJson(req,analyzeSchema)
+  if(!parsed.ok)return parsed.response
+  const quota=await consumeAiBudget(caller.userId)
+  if(quota)return quota
+  const {symbol,horizon}=parsed.data
 
   logActivity({ type: "analysis", title: `Generated AI analysis for ${symbol.toUpperCase()}`, ticker: symbol.toUpperCase(), href: `/markets?symbol=${symbol.toUpperCase()}` }).catch(() => {})
 
@@ -72,7 +64,6 @@ export async function POST(req: Request) {
             controller.enqueue(
               encoder.encode(`data: ${JSON.stringify({ type: "error", message: "Unable to load market data for this symbol." })}\n\n`),
             )
-            controller.close()
             return
           }
           log("Context built for:", built.name)
@@ -103,9 +94,7 @@ export async function POST(req: Request) {
             ? "AI service is not configured. Please contact support."
             : err instanceof AiOverloadedError
             ? err.message
-            : err instanceof Error
-            ? (err.message.startsWith("{") ? "AI analysis is temporarily unavailable. Please try again." : err.message)
-            : "AI analysis is temporarily unavailable. Please try again."
+             : "AI analysis is temporarily unavailable. Please try again."
           log("=== STREAM ERROR ===", errorMessage)
           controller.enqueue(
             encoder.encode(

@@ -49,10 +49,17 @@ function apply(resolved: "dark" | "light") {
 }
 
 export function ThemeProvider({ children, initial }: { children: ReactNode; initial?: Theme }) {
+  const [ready,setReady]=useState(false)
   const [theme, setThemeState] = useState<Theme>(initial ?? "light")
   const [resolved, setResolved] = useState<"dark" | "light">(() => resolve(initial ?? "light"))
 
+  useEffect(()=>{
+    const stored=document.documentElement.classList.contains("dark")?"dark":"light"
+    setThemeState(stored);setResolved(stored);setReady(true)
+  },[])
+
   useEffect(() => {
+    if(!ready)return
     const r = resolve(theme)
     setResolved(r)
     apply(r)
@@ -60,7 +67,7 @@ export function ThemeProvider({ children, initial }: { children: ReactNode; init
       document.cookie = `lumora-theme=${theme};path=/;max-age=${365 * 24 * 60 * 60};SameSite=Lax`
       localStorage.setItem("lumora-theme", theme)
     } catch { /* noop */ }
-  }, [theme])
+  }, [theme,ready])
 
   const setTheme = useCallback((t: Theme) => setThemeState(t), [])
 
@@ -73,7 +80,10 @@ export function ThemeProvider({ children, initial }: { children: ReactNode; init
       <SWRConfig
         value={{
           fetcher,
-          dedupingInterval: 12000,
+          dedupingInterval: 45000,
+          refreshWhenHidden: false,
+          refreshWhenOffline: false,
+          shouldRetryOnError: false,
           revalidateOnFocus: false,
           keepPreviousData: true,
         }}

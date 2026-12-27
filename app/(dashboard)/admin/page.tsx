@@ -1,5 +1,8 @@
-import { getCurrentUser } from "@/lib/session"
+import { adminIdentity, verifiedAdmin, getAdminTotpSecret } from "@/lib/admin-security"
+import { AdminVerification } from "@/components/admin-verification"
+import { redisConfigured } from "@/lib/redis"
 import { redirect } from "next/navigation"
+import { AdminUsage } from "@/components/admin-usage"
 import { EmailHistoryWidget } from "@/components/email-history-widget"
 import { Shield, Mail, Server } from "lucide-react"
 
@@ -9,17 +12,10 @@ export const metadata = {
 }
 
 export default async function AdminDashboardPage() {
-  const user = await getCurrentUser()
-  if (!user) {
-    redirect("/sign-in")
-  }
-
-  // Basic admin check (if role property exists or default admin email)
-  const isAdmin = (user as any).role === "admin" || user.email.includes("admin") || user.email === "lokesh@lumora.ai"
-  if (!isAdmin) {
-    redirect("/dashboard")
-  }
-
+  const identity=await adminIdentity()
+  if(!identity)redirect("/dashboard")
+  const verified=await verifiedAdmin()
+  if(!verified)return <AdminVerification configured={Boolean(getAdminTotpSecret(identity.user.email)&&redisConfigured())}/>
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-2">
@@ -31,6 +27,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6">
+        <AdminUsage />
         <EmailHistoryWidget />
       </div>
     </div>

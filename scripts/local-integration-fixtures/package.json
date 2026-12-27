@@ -1,0 +1,11 @@
+{
+  "name": "lumora-local-security-fixtures",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@electric-sql/pglite-socket": "0.3.5",
+    "ioredis-mock": "9.0.0",
+    "smtp-server": "3.23.4"
+  }
+}

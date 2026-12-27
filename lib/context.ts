@@ -2,6 +2,7 @@
 // Everything here comes from real Yahoo Finance data + locally computed
 // technical indicators. The model is instructed to use ONLY this context.
 
+import { untrustedText } from "@/lib/security-policy"
 import { getQuote, getChart, displayName, type Quote, type Candle } from "@/lib/market"
 import { computeIndicators } from "@/lib/indicators"
 import { getNews, type NewsItem } from "@/lib/news"
@@ -63,7 +64,7 @@ export async function buildInstrumentContext(
   const newsStr = news.length
     ? news
         .slice(0, opts?.newsCount ?? 8)
-        .map((n, i) => `${i + 1}. "${n.title}" — ${n.publisher} (${new Date(n.publishedAt).toISOString().slice(0, 10)})`)
+        .map((n, i) => `${i + 1}. "${untrustedText(n.title,500)}" — ${untrustedText(n.publisher,100)} (${new Date(n.publishedAt).toISOString().slice(0, 10)})`)
         .join("\n")
     : "No recent headlines available."
 

@@ -4,8 +4,8 @@
   "description": "AI-powered global stock intelligence platform",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fffdf5",
-  "theme_color": "#101010",
+  "background_color": "#fafafa",
+  "theme_color": "#090909",
   "icons": [
     {
       "src": "/lumora-icon-192.png",

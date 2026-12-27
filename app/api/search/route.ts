@@ -9,30 +9,22 @@ import {
   STOCK_MAP,
 } from "@/lib/instrument"
 import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
-import { logActivity } from "@/app/actions/activity"
+import { querySchema } from "@/lib/security-policy"
+import { publicData,cachedPublic,noStoreError } from "@/lib/public-cache"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
-export const fetchCache = "force-no-store"
+
 
 export async function GET(req: Request) {
   const rateLimitResponse1 = await enforceRateLimit(`search:${clientIp(req)}`, 60, 60_000)
   if (rateLimitResponse1) return rateLimitResponse1
 
   const { searchParams } = new URL(req.url)
-  const q = searchParams.get("q") ?? ""
-  const trimmed = q.trim()
-  if (!trimmed) return NextResponse.json({ results: [] })
-
-  if (trimmed.length >= 2) {
-    logActivity({
-      type: "search",
-      title: `Searched for "${trimmed}"`,
-      ticker: trimmed.toUpperCase(),
-      href: `/markets?symbol=${trimmed.toUpperCase()}`,
-    }).catch(() => {})
-  }
-
+  const parsedQuery=querySchema.safeParse(searchParams.get("q"))
+  if(!parsedQuery.success||[...searchParams.keys()].some(k=>k!=="q"))return noStoreError("Invalid search query")
+  const trimmed=parsedQuery.data
+  if(trimmed.length<2)return publicData({results:[]},120)
   const isPartial = isPartialDerivativeQuery(trimmed)
   const parsed = parseInstrument(trimmed)
 
@@ -103,7 +95,7 @@ export async function GET(req: Request) {
     type: c.type.toUpperCase(),
   }))
 
-  const onlineResults = isPartial || parsed.type === "option" ? [] : await searchSymbols(trimmed)
+  const onlineResults = isPartial || parsed.type === "option" || catalogResults.length>=8 ? [] : await cachedPublic("search",trimmed.toUpperCase(),3600,()=>searchSymbols(trimmed))
 
   const combined = [
     ...primaryResults,
@@ -122,5 +114,5 @@ export async function GET(req: Request) {
     return true
   })
 
-  return NextResponse.json({ results: unique.slice(0, 25) })
+  return publicData({ results: unique.slice(0, 25) },120)
 }

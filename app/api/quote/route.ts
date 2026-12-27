@@ -1,17 +1,20 @@
-import { NextResponse } from "next/server"
 import { getQuotes } from "@/lib/market"
 import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
-
-export const runtime = "nodejs"
-
-export async function GET(req: Request) {
-  const rateLimitResponse1 = await enforceRateLimit(`quote:${clientIp(req)}`, 30, 60_000)
-  if (rateLimitResponse1) return rateLimitResponse1
-
-  const { searchParams } = new URL(req.url)
-  const symbolsParam = searchParams.get("symbols") ?? ""
-  const symbols = symbolsParam.split(",").map((s) => s.trim().toUpperCase()).filter(Boolean).slice(0, 10)
-  if (symbols.length === 0) return NextResponse.json({ quotes: [] })
-  const quotes = await getQuotes(symbols, { withFundamentals: searchParams.get("summary") !== "1" })
-  return NextResponse.json({ quotes })
+import { symbolSchema } from "@/lib/security-policy"
+import { cachedPublic, publicData,noStoreError } from "@/lib/public-cache"
+export const runtime="nodejs"
+export const maxDuration=25
+export async function GET(req:Request){
+ const limited=await enforceRateLimit(`quote:${clientIp(req)}`,30,60000);if(limited)return limited
+ const params=new URL(req.url).searchParams,raw=params.get("symbols")??""
+ if(raw.length>1050||(params.has("summary")&&params.get("summary")!=="1")||[...params.keys()].some(k=>k!=="symbols"&&k!=="summary"))return noStoreError("Invalid symbols")
+ const items=raw.split(",").map(s=>s.trim().toUpperCase()).filter(Boolean)
+ if(!items.length)return publicData({quotes:[]},60)
+ if(items.length>10||items.some(s=>!symbolSchema.safeParse(s).success))return noStoreError("Invalid symbols")
+ const symbols=[...new Set(items)].sort(),summary=params.get("summary")==="1"
+ try{
+  const quotes=await cachedPublic("quote",JSON.stringify([symbols,summary]),60,()=>getQuotes(symbols,{withFundamentals:!summary}))
+  if(!quotes.length)return noStoreError("Market data temporarily unavailable.",503)
+  return publicData({quotes},60)
+ }catch{return noStoreError("Market data temporarily unavailable.",503)}
 }

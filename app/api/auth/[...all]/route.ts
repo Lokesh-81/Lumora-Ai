@@ -1,9 +1,12 @@
-import { auth } from "@/lib/auth"
+import { auth, otpDelivery } from "@/lib/auth"
 import { toNextJsHandler } from "better-auth/next-js"
 import { db } from "@/lib/db"
-import { user, activityLog } from "@/lib/db/schema"
+import { user, activityLog, userAgreement } from "@/lib/db/schema"
 import { eq, and, lt, sql } from "drizzle-orm"
 import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
+import { createHash } from "node:crypto"
+import { z } from "zod"
+import { readJson, mutationOriginAllowed } from "@/lib/security-policy"
 
 const betterHandler = toNextJsHandler(auth.handler)
 
@@ -37,22 +40,37 @@ function error(msg: string, status: number): Response {
 }
 
 export async function POST(request: Request) {
+  if (!mutationOriginAllowed(request)) return error("Invalid request origin.",403)
+  try { return await handlePost(request) }
+  catch { return error("Authentication is temporarily unavailable. Please try again.",503) }
+}
+
+async function handlePost(request: Request) {
   const ip = clientIp(request)
   const globalLimit = await enforceRateLimit(`auth:post:${ip}`, 30, 60_000, "Too many authentication requests.")
   if (globalLimit) return globalLimit
 
   const url = new URL(request.url)
   const path = url.pathname
-  const body = await request.clone().json().catch(() => ({}))
-  const email = body.email as string | undefined
-  const normalizedEmail = email ? normalizeEmail(email) : undefined
+  let body:Record<string,any>={}
+  if(request.body && request.headers.get("content-type")?.includes("application/json")){
+    const parsed=await readJson(request.clone(),z.object({email:z.string().email().max(254).optional()}).passthrough(),32768)
+    if(!parsed.ok)return parsed.response
+    body=parsed.data
+  } else if(request.body && Number(request.headers.get("content-length")||0)>32768){return error("Request body is too large.",413)}
+  const email=typeof body.email==="string"?body.email:undefined
+  const normalizedEmail=email?normalizeEmail(email):undefined
+  const emailKey=normalizedEmail?createHash("sha256").update(normalizedEmail).digest("hex"):undefined
+  if(emailKey && /sign-in\/email|email-otp\/|reset-password|sign-up\/email/.test(path)){
+    const perEmail=await enforceRateLimit(`auth:identity:${emailKey}:${path}`,path.includes("send-verification")||path.includes("request-password")?4:10,15*60_000);if(perEmail)return perEmail
+  }
 
   // ── Sign-up ──────────────────────────────────────────────────
   if (path === "/api/auth/sign-up/email") {
     const rateLimitResponse1 = await enforceRateLimit(`auth:signup:${ip}`, 5, 60_000)
     if (rateLimitResponse1) return rateLimitResponse1
 
-    if (!body.agreedToLegal || !body.acceptedTerms || !body.acceptedPrivacyPolicy) {
+    if (body.agreedToLegal!==true || body.acceptedTerms!==true || body.acceptedPrivacyPolicy!==true) {
       return error("You must accept the Terms & Conditions and Privacy Policy.", 400)
     }
 
@@ -64,7 +82,7 @@ export async function POST(request: Request) {
         }
         // Unverified user → allow resend
         return json({
-          message: "Your account is awaiting verification. A new OTP has been sent.",
+          message: "Your account is awaiting verification. Request a new verification code.",
           status: "pending_verification",
           email: normalizedEmail,
         }, 200)
@@ -77,7 +95,20 @@ export async function POST(request: Request) {
       headers: request.headers,
       body: JSON.stringify(clean),
     })
-    return safeForward(cleanRequest, clean)
+    const response=await safeForward(cleanRequest, clean)
+    if(response.ok){
+      const created=await response.clone().json().catch(()=>null)
+      const createdId=typeof created?.user?.id==="string"?created.user.id:null
+      if(createdId&&normalizedEmail){
+        await db.transaction(async tx=>{
+          const [row]=await tx.select({id:user.id}).from(user).where(and(eq(user.id,createdId),eq(user.email,normalizedEmail))).limit(1)
+          if(!row)throw Error("Consent identity mismatch")
+          await tx.insert(userAgreement).values({userId:createdId,agreedToTerms:true,agreedToPrivacy:true})
+          await tx.update(user).set({acceptedTerms:true,acceptedPrivacyPolicy:true,acceptedLegalVersion:"1.0",acceptedAt:new Date()}).where(eq(user.id,createdId))
+        }).catch(()=>console.warn("[Auth] Legal consent persistence failed; manual review required."))
+      }
+    }
+    return response
   }
 
   // ── Send OTP ──────────────────────────────────────────────────
@@ -97,7 +128,7 @@ export async function POST(request: Request) {
       }
     } else if (otpType === "forget-password" || otpType === "password-reset") {
       if (!found) {
-        return error("No account found for this email.", 404)
+        return json({ message: "If the account exists, you will receive a password reset code." }, 200)
       }
     }
 
@@ -123,7 +154,9 @@ export async function POST(request: Request) {
 
 async function safeForward(request: Request, body?: Record<string, any>): Promise<Response> {
   try {
-    const response = await betterHandler.POST(request)
+    const delivery = { failed: false }
+    const response = await otpDelivery.run(delivery, () => betterHandler.POST(request))
+    if (delivery.failed) return error("Email delivery is temporarily unavailable. Please try again.", 503)
     if (!response.ok) {
       const cloned = response.clone()
       const resBody = await cloned.json().catch(() => ({}))

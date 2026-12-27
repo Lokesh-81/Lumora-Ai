@@ -63,7 +63,7 @@ export async function addHolding(input: {
         assetType: input.assetType ?? prev.assetType,
         updatedAt: new Date(),
       })
-      .where(eq(portfolioHolding.id, prev.id))
+      .where(and(eq(portfolioHolding.id, prev.id),eq(portfolioHolding.userId,userId)))
   } else {
     await db.insert(portfolioHolding).values({
       userId,
@@ -86,6 +86,7 @@ export async function updateHolding(input: {
   avgPrice: number
 }) {
   const userId = await getUserId()
+  if(!Number.isInteger(input.id)||!Number.isFinite(input.quantity)||input.quantity<=0||input.quantity>1e12||!Number.isFinite(input.avgPrice)||input.avgPrice<0||input.avgPrice>1e12)throw Error("Invalid holding")
   await db
     .update(portfolioHolding)
     .set({

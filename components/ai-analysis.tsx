@@ -287,11 +287,7 @@ export function AiAnalysis({
       clearTimeout(watchdog)
       if (err instanceof Error && err.name === "AbortError") return
       const msg = err instanceof Error ? err.message : "Analysis failed. Retrying…"
-      if (attempt < 2) {
-        setProgressMsg(`Retrying… (${attempt + 1}/3)`)
-        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)))
-        return doStream(sym, hz, attempt + 1)
-      }
+
       setError(sanitizeErrorMessage(msg))
       setLoading(false)
       setProgressMsg("")

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server"
 import { getEmailHistory, getActiveProviderName } from "@/lib/email"
-import { getCurrentUser } from "@/lib/session"
+import { verifiedAdmin } from "@/lib/admin-security"
 import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
 
 export async function GET(req: Request) {
   const limited = await enforceRateLimit(`email-history:${clientIp(req)}`, 20, 60_000)
   if (limited) return limited
 
-  const user = await getCurrentUser()
+  const user = (await verifiedAdmin())?.user
   if (!user || !user.email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }

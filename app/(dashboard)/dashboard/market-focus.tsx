@@ -89,7 +89,7 @@ export function MarketFocus({ initialSymbol = "AAPL" }: { initialSymbol?: string
   const [quote, setQuote] = useState<{ price: number; changePercent: number; currency: string; name: string } | null>(null)
   const [candles, setCandles] = useState<Candle[]>([])
   const [news, setNews] = useState<NewsItem[]>([])
-  const [newsOverall, setNewsOverall] = useState<string>("neutral")
+  const [newsOverall, setNewsOverall] = useState<string>("Not analyzed")
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async (sym: string) => {
@@ -107,7 +107,7 @@ export function MarketFocus({ initialSymbol = "AAPL" }: { initialSymbol?: string
       if (first) setQuote({ price: first.price, changePercent: first.changePercent, currency: first.currency, name: first.name || sym })
       setCandles(c?.candles || [])
       setNews(n?.items || [])
-      setNewsOverall(n?.overall || "neutral")
+      setNewsOverall(n?.analyzed ? n.overall : "Not analyzed")
     } finally {
       setLoading(false)
     }

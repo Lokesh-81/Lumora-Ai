@@ -9,7 +9,7 @@ if (!connectionString) {
   console.error("[DB] DATABASE_URL is not set — auth will fail at runtime")
 }
 
-export const pool = new Pool({ connectionString })
+export const pool = new Pool({ connectionString, max: 5, idleTimeoutMillis: 15_000, connectionTimeoutMillis: 5_000, allowExitOnIdle: true })
 export const db = drizzle(pool, { schema })
 
 // ─────────────────────────────────────────────────────────────────────────────

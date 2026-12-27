@@ -43,8 +43,7 @@ export function EmailHistoryWidget() {
 
   useEffect(() => {
     fetchHistory()
-    const interval = setInterval(fetchHistory, 15000)
-    return () => clearInterval(interval)
+    // Manual refresh: avoid polling email logs while the page is idle.
   }, [])
 
   return (

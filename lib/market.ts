@@ -96,7 +96,7 @@ export type Candle = {
 const YF_HOSTS = ["https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com"]
 const UAS = ["Mozilla/5.0", "Mozilla/5.0 (compatible; Lumora/1.0)", "curl/8.4.0"]
 
-async function fetchJson(path: string, revalidate = 30, retries = 3): Promise<any> {
+async function fetchJson(path: string, revalidate = 30, retries = 1): Promise<any> {
   let lastErr: unknown
   for (let i = 0; i <= retries; i++) {
     const host = YF_HOSTS[i % YF_HOSTS.length]
@@ -105,6 +105,7 @@ async function fetchJson(path: string, revalidate = 30, retries = 3): Promise<an
       const res = await fetch(`${host}${path}`, {
         headers: { "User-Agent": ua, Accept: "application/json" },
         next: { revalidate },
+        signal:AbortSignal.timeout(7000),
       })
       if (res.ok) return await res.json()
       lastErr = new Error(`HTTP ${res.status}`)

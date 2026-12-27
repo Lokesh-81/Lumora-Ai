@@ -4,7 +4,7 @@ import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
 
 export const runtime = "nodejs"
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024
+const MAX_FILE_SIZE = 750 * 1024
 
 function detectImageType(bytes: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
@@ -29,7 +29,7 @@ function detectImageType(bytes: Uint8Array): "image/jpeg" | "image/png" | "image
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = await getUserId()
+    const userId = await getUserId().catch(()=>null)
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
 
     const declaredLength = Number(req.headers.get("content-length") || 0)
     if (declaredLength > MAX_FILE_SIZE + 64 * 1024) {
-      return NextResponse.json({ error: "File too large (max 5MB)" }, { status: 413 })
+      return NextResponse.json({ error: "File too large (max 750KB)" }, { status: 413 })
     }
 
     const formData = await req.formData()
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (file.size === 0 || file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: "File must be between 1 byte and 5MB" }, { status: 413 })
+      return NextResponse.json({ error: "File must be between 1 byte and 750KB" }, { status: 413 })
     }
 
     const buffer = Buffer.from(await file.arrayBuffer())

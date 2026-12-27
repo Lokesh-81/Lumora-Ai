@@ -3,7 +3,7 @@
 import { db } from "@/lib/db"
 import { chatConversation, chatMessage } from "@/lib/db/schema"
 import { getUserId } from "@/lib/session"
-import { desc, eq, and, asc } from "drizzle-orm"
+import { desc, eq, and, asc, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
 export type ConversationRow = typeof chatConversation.$inferSelect
@@ -24,40 +24,14 @@ export async function getConversations(): Promise<ConversationListItem[]> {
       id: chatConversation.id,
       title: chatConversation.title,
       updatedAt: chatConversation.updatedAt,
-      messageCount: chatConversation.id,
+      messageCount: sql<number>`(select count(*)::int from ${chatMessage} where ${chatMessage.conversationId}=${chatConversation.id})`,
+      preview: sql<string|null>`(select left(${chatMessage.content},80) from ${chatMessage} where ${chatMessage.conversationId}=${chatConversation.id} and ${chatMessage.role}='assistant' order by ${chatMessage.createdAt} desc limit 1)`,
     })
     .from(chatConversation)
     .where(eq(chatConversation.userId, userId))
     .orderBy(desc(chatConversation.updatedAt))
 
-  // Attach a preview (last assistant message) + real message count per conversation.
-  const items = await Promise.all(
-    rows.map(async (r) => {
-      const msgs = await db
-        .select({ role: chatMessage.role, content: chatMessage.content })
-        .from(chatMessage)
-        .where(eq(chatMessage.conversationId, r.id))
-        .orderBy(asc(chatMessage.createdAt))
-      const count = msgs.length
-      const last = [...msgs].reverse().find((m) => m.role === "assistant")?.content
-      const preview = last ? last.slice(0, 80) : null
-      const updatedAtStr =
-        r.updatedAt instanceof Date && !isNaN(r.updatedAt.getTime())
-          ? r.updatedAt.toISOString()
-          : typeof r.updatedAt === "string"
-            ? r.updatedAt
-            : new Date().toISOString()
-
-      return {
-        id: r.id,
-        title: r.title,
-        updatedAt: updatedAtStr,
-        preview,
-        messageCount: count,
-      }
-    }),
-  )
-  return items
+  return rows.map(r=>({id:r.id,title:r.title,updatedAt:r.updatedAt instanceof Date?r.updatedAt.toISOString():String(r.updatedAt),preview:r.preview??null,messageCount:Number(r.messageCount)}))
 }
 
 export async function getMessages(conversationId: number) {

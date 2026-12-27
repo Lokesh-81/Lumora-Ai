@@ -23,3 +23,8 @@ _trig*.js
 _trig*.mjs
 _trigger.js
 _trigglo.js
+
+!.env.example
+
+# Generated local QA certificates
+scripts/local-integration-fixtures/*.pem

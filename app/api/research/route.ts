@@ -1,25 +1,20 @@
 import { NextResponse } from "next/server"
 import { buildInstrumentContext } from "@/lib/context"
 import { generateInvestmentResearch, getAiErrorDiagnostic, DISCLAIMER, AiConfigError, AiBillingError } from "@/lib/ai/provider"
-import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
+import { verifiedAiUser, consumeAiBudget } from "@/lib/ai-budget"
+import { readJson, researchSchema } from "@/lib/security-policy"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
 
 export async function POST(req: Request) {
-  const rateLimitResponse1 = await enforceRateLimit(`research:${clientIp(req)}`, 10, 60_000)
-  if (rateLimitResponse1) return rateLimitResponse1
-
-  let body: { symbol?: string }
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 })
-  }
-  const symbol = body.symbol?.trim()
-  if (!symbol) return NextResponse.json({ error: "Missing symbol" }, { status: 400 })
-  if (symbol.length > 24) return NextResponse.json({ error: "Invalid symbol" }, { status: 400 })
-
+  const caller=await verifiedAiUser(req)
+  if("response" in caller)return caller.response
+  const parsed=await readJson(req,researchSchema)
+  if(!parsed.ok)return parsed.response
+  const quota=await consumeAiBudget(caller.userId)
+  if(quota)return quota
+  const {symbol}=parsed.data
   const built = await buildInstrumentContext(symbol, { newsCount: 8 })
   if (!built) {
     return NextResponse.json({ error: "Unable to load market data for this symbol." }, { status: 404 })

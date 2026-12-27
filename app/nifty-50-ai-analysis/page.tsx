@@ -15,7 +15,7 @@ import {
 } from "lucide-react"
 import { LumoraMark } from "@/components/lumora-mark"
 import { Navbar } from "@/components/navbar"
-import { getQuote } from "@/lib/market"
+import { NiftySpotQuote } from "@/components/nifty-spot-quote"
 
 export const metadata: Metadata = {
   title: "NIFTY 50 AI Analysis — Real-Time Technical Outlook, Support & Options | Lumora AI",
@@ -90,11 +90,7 @@ const breadcrumbSchema = {
   ],
 }
 
-export default async function Nifty50AIAnalysisPage() {
-  const quote = await getQuote("^NSEI").catch(() => null)
-  const spotPrice = quote?.price ?? 0
-  const change = quote?.change ?? 0
-  const changePercent = quote?.changePercent ?? 0
+export default function Nifty50AIAnalysisPage() {
 
   return (
     <>
@@ -129,19 +125,7 @@ export default async function Nifty50AIAnalysisPage() {
 
             {/* Live Spot Snapshot */}
             <div className="glass-card rounded-2xl border p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" style={{ borderColor: "var(--line)" }}>
-              <div className="space-y-1">
-                <span className="text-xs text-muted-foreground">NIFTY 50 Spot Index Quote</span>
-                <div className="flex items-baseline gap-3">
-                  <span className="font-mono text-3xl font-bold text-foreground">
-                    ₹{spotPrice ? spotPrice.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "24,090.85"}
-                  </span>
-                  {spotPrice > 0 && (
-                    <span className={`text-sm font-mono font-medium ${change >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
-                      {change >= 0 ? "+" : ""}{change.toFixed(2)} ({changePercent >= 0 ? "+" : ""}{changePercent.toFixed(2)}%)
-                    </span>
-                  )}
-                </div>
-              </div>
+              <NiftySpotQuote />
 
               <div className="flex gap-3">
                 <Link

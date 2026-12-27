@@ -12,7 +12,7 @@ import { TrendingUp, TrendingDown, Clock, Globe, Activity, BarChart3, TrendingUp
 import Link from "next/link"
 import { calculateTheoreticalOption } from "@/lib/derivatives/black-scholes"
 
-const POLL_INTERVAL = 12_000
+const POLL_INTERVAL = 60_000
 
 function useAnimatedNumber(value: number, duration = 400): number {
   const [display, setDisplay] = useState(value)
@@ -124,7 +124,7 @@ const BentoCard = memo(function BentoCard({ children, className = "" }: { childr
 const TickerTape = memo(function TickerTape() {
   const tickerSymbols = ["^GSPC", "^IXIC", "^DJI", "BTC-USD", "ETH-USD", "GC=F", "CL=F", "INR=X"]
   const { data: tickerData } = useSWR<{ quotes: Quote[] }>(
-    "/api/quote?symbols=^GSPC,^IXIC,^DJI,BTC-USD,ETH-USD,GC=F,CL=F,INR=X",
+    "/api/quote?summary=1&symbols=^GSPC,^IXIC,^DJI,BTC-USD,ETH-USD,GC=F,CL=F,INR=X",
     fetcher,
     { refreshInterval: 120000, keepPreviousData: true, revalidateOnFocus: false },
   )
@@ -197,7 +197,7 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
   const { data: quoteData, error: quoteError } = useSWR<{ quotes: Quote[] }>(`/api/quote?symbols=${encodeURIComponent(symbol)}`, fetcher, {
     refreshInterval: POLL_INTERVAL,
     keepPreviousData: true,
-    revalidateOnFocus: true,
+    revalidateOnFocus: false,
   })
   const { data: chartData, isLoading: chartLoading, error: chartError } = useSWR<{ candles: Candle[] }>(
     `/api/chart?symbol=${encodeURIComponent(symbol)}&range=${range}`,

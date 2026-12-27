@@ -6,8 +6,9 @@ import "server-only"
 
 import { isIP } from "node:net"
 import { randomUUID } from "node:crypto"
+import { requireDistributedProtection, redisCommand } from "@/lib/redis"
 
-type Bucket = { hits: number[]; lastSeen: number }
+type Bucket = { hits: number[]; lastSeen: number; windowMs: number }
 
 const buckets = new Map<string, Bucket>()
 const MAX_BUCKETS = 20_000
@@ -21,7 +22,7 @@ export type RateLimitResult = {
 
 function prune(now: number) {
   for (const [key, bucket] of buckets) {
-    if (now - bucket.lastSeen > 10 * 60_000) buckets.delete(key)
+    if (now - bucket.lastSeen > Math.max(10 * 60_000,bucket.windowMs)) buckets.delete(key)
   }
   // Bound memory even during a high-cardinality distributed request flood.
   while (buckets.size > MAX_BUCKETS) {
@@ -36,10 +37,11 @@ export function rateLimit(key: string, limit = 20, windowMs = 60_000): RateLimit
   const now = Date.now()
   if (buckets.size > MAX_BUCKETS * 0.8) prune(now)
 
-  const bucket = buckets.get(key) ?? { hits: [], lastSeen: now }
+  const bucket = buckets.get(key) ?? { hits: [], lastSeen: now, windowMs }
   const cutoff = now - windowMs
   bucket.hits = bucket.hits.filter((time) => time > cutoff)
   bucket.lastSeen = now
+  bucket.windowMs = windowMs
 
   const ok = bucket.hits.length < limit
   if (ok && bucket.hits.length < MAX_HITS_PER_BUCKET) bucket.hits.push(now)
@@ -63,7 +65,7 @@ export function rateLimit(key: string, limit = 20, windowMs = 60_000): RateLimit
  */
 export function clientIp(req: Request): string {
   const h = req.headers
-  const candidates = [
+  const candidates = process.env.VERCEL ? [h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()] : [
     h.get("x-vercel-forwarded-for")?.split(",")[0]?.trim(),
     h.get("cf-connecting-ip"),
     h.get("x-real-ip"),
@@ -77,14 +79,7 @@ export function clientIp(req: Request): string {
   return "unknown"
 }
 
-// Opportunistic cleanup keeps long-lived Node instances bounded.
-if (typeof setInterval !== "undefined") {
-  const timer = setInterval(() => prune(Date.now()), 60_000)
-  if (typeof (timer as { unref?: () => void }).unref === "function") {
-    ;(timer as { unref?: () => void }).unref!()
-  }
-}
-
+// Cleanup is lazy; no background timers in serverless workers.
 
 /**
  * Enforce a route quota using shared Upstash Redis when configured.
@@ -113,7 +108,7 @@ export async function enforceRateLimit(
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL?.trim()
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
 
-  if (!redisUrl && !redisToken) {
+  if (!redisUrl && !redisToken && !requireDistributedProtection()) {
     const local = rateLimit(key, limit, windowMs)
     if (local.ok) return null
     const retryAfter = Math.max(1, Math.ceil((local.resetAt - Date.now()) / 1000))
@@ -131,36 +126,13 @@ export async function enforceRateLimit(
   }
 
   try {
-    const parsedUrl = new URL(redisUrl)
-    if (parsedUrl.protocol !== "https:") throw new Error("Invalid Redis endpoint protocol")
-
     const now = Date.now()
-    const response = await fetch(redisUrl.replace(/\/+$/, "") + "/", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${redisToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify([
-        "EVAL",
-        REDIS_SLIDING_WINDOW_SCRIPT,
-        "1",
-        `lumora:rate-limit:${key}`,
-        String(now),
-        String(windowMs),
-        String(limit),
-        randomUUID(),
-      ]),
-      cache: "no-store",
-    })
-
-    if (!response.ok) throw new Error("Redis rate-limit request failed")
-    const payload = await response.json() as { result?: unknown; error?: unknown }
-    if (payload.error || !Array.isArray(payload.result) || payload.result.length < 3) {
-      throw new Error("Invalid Redis rate-limit response")
-    }
-
-    const [allowed, remaining, resetAt] = payload.result.map(Number)
+    const result = await redisCommand<unknown>([
+      "EVAL", REDIS_SLIDING_WINDOW_SCRIPT, 1,
+      `lumora:rate-limit:${key}`, String(now), String(windowMs), String(limit), randomUUID(),
+    ])
+    if (!Array.isArray(result) || result.length !== 3) throw Error("Invalid Redis rate-limit response")
+    const [allowed, remaining, resetAt] = result.map(Number)
     if (![allowed, remaining, resetAt].every(Number.isFinite)) {
       throw new Error("Invalid Redis rate-limit result")
     }

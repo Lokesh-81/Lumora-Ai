@@ -5,6 +5,7 @@ import { headers } from "next/headers"
 import { db } from "@/lib/db"
 import { user } from "@/lib/db/schema"
 import { getUserId } from "@/lib/session"
+import {z} from "zod"
 import { eq } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
@@ -29,6 +30,9 @@ type ProfileInput = {
 
 export async function updateProfile(input: ProfileInput) {
   const userId = await getUserId()
+  const schema=z.object({name:z.string().trim().min(1).max(100).optional(),image:z.string().max(350000).refine(v=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)||/^https:\/\//.test(v)).nullable().optional(),timezone:z.string().max(80).nullable().optional(),country:z.string().max(80).nullable().optional(),theme:z.enum(["light","dark"]).optional(),bio:z.string().max(2000).nullable().optional(),notificationPrefs:z.object({priceAlerts:z.boolean().optional(),aiInsights:z.boolean().optional(),portfolioUpdates:z.boolean().optional(),earnings:z.boolean().optional(),marketNews:z.boolean().optional()}).nullable().optional()})
+  const parsed=schema.safeParse(input);if(!parsed.success)throw Error("Invalid profile data")
+  input=parsed.data
   const set: Record<string, unknown> = { updatedAt: new Date() }
   if (typeof input.name === "string" && input.name.trim()) set.name = input.name.trim()
   if (input.image !== undefined) set.image = input.image

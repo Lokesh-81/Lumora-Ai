@@ -32,7 +32,7 @@ Rotate any secret that has ever been committed, logged, pasted into an issue, or
 
 ## Hosting-edge firewall — mandatory
 
-The application limiter is an additional control, not a DDoS mitigation system. It is process-local and therefore cannot enforce a single global quota across multiple serverless instances. Before describing Lumora as protected by a strong WAF, configure the hosting provider's edge firewall:
+The application limiter is an additional control, not a DDoS mitigation system. The deployed limiter uses shared Redis to enforce quotas across serverless instances; its local-development fallback is process-local only. Before describing Lumora as protected by a strong WAF, configure the hosting provider's edge firewall:
 
 1. Enable the provider's managed WAF / attack-challenge / DDoS protection for both `lumoraai.in` and `www.lumoraai.in`.
 2. Enable managed rules for common web exploits (OWASP-style rules), bot protection, and reputation-based threat blocking.
@@ -40,7 +40,7 @@ The application limiter is an additional control, not a DDoS mitigation system. 
 4. Keep `/api/cron/notifications` inaccessible to ordinary traffic where possible; the endpoint still requires its Bearer secret.
 5. Restrict or remove public access to diagnostic endpoints if they are not required by the product.
 6. Ensure the deployment origin cannot be reached directly while bypassing the edge proxy. Forwarded-IP headers are only trustworthy when requests pass through a trusted proxy.
-7. Configure both Upstash variables above in the production environment. API routes use the shared Redis sliding-window limiter when both are present. If both are absent, the bounded in-memory limiter is used and quotas are only per warm instance; if only one is present or Redis fails, requests fail closed with HTTP 503.
+7. Configure both Upstash variables above in the production environment. API routes use the shared Redis sliding-window limiter when both are present. In Vercel production, missing, partial, or unreachable Redis configuration fails closed with HTTP 503. A bounded in-memory fallback is allowed only in local/development environments where shared limits are not required.
 8. Review WAF events, authentication failures, 429 rates, provider spend, and error spikes. Alert on unusual increases.
 
 ## Verification checklist
@@ -60,3 +60,29 @@ The application limiter is an additional control, not a DDoS mitigation system. 
 ## Important limitation
 
 No application code can guarantee protection against volumetric DDoS, malicious traffic before it reaches the application, or abuse distributed across many serverless instances without edge controls and shared state. The repository changes provide defense-in-depth; the hosting WAF and distributed limiter remain deployment tasks.
+
+## Release checklist — security and resource budgets
+
+Before deploying this release, set server-only environment variables:
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`: shared rate limits and atomic AI quotas. Missing/unreachable Redis in Vercel production fails closed for protected endpoints; do not turn off this guard to restore service.
+- `LUMORA_ADMIN_EMAILS`: comma-separated exact authorized email addresses (no domain or substring matching).
+- `LUMORA_ADMIN_TOTP_SECRETS`: JSON object mapping lowercase authorized emails to their own independently generated base32 TOTP secret. Enroll with an authenticator out of band. Never commit secrets. Rotate if exposed.
+- `BETTER_AUTH_SECRET`: existing strong server-only session signing secret.
+- Optional `LUMORA_AI_USER_DAILY` (default 15), `LUMORA_AI_GLOBAL_DAILY` (default 250). Counters reset at UTC midnight. Four AI requests per account per minute; these are request limits, not billing guarantees.
+- Keep market and model API credentials server-side. Check data licensing before enabling shared quote caching.
+
+Verify in a staging deployment: verified account vs anonymous/unverified AI access, per-user and global limits across instances, consent ownership, successful signup/verification/reset, admin TOTP and replay resistance, no authenticated response in shared CDN cache, and provider/Redis outage behavior. Test backup restore separately. The CSP currently permits inline scripts/styles required by the static Next.js application; a nonce migration needs browser regression testing and would affect static rendering.
+
+Vercel operations: inspect actual invocation count, transfer, cache hit ratio and active CPU alongside Redis commands and provider quotas. Configure billing alerts/spend controls where the plan offers them, restrict production deploys and environment access, enable repository dependency/secret scanning and WAF rules appropriate to the plan, and verify database point-in-time backups. These settings require owner access; source changes alone do not enable them.
+
+## No-deploy provisioning and local integration gate
+
+1. Create or select a **separate staging** Postgres database and Upstash Redis database. Verify plan/cost before creating paid resources; do not reset existing credentials or restore the live database. Set production and preview variables separately. Store secrets in the host's secret manager, never in the repository or chat.
+2. Run `npm run admin:enroll -- owner@example.com` **privately** as the owner; enter the generated key into an authenticator manually and set the two administrator variables securely. Add each additional admin with an independently generated key. Do not send the key/QR/OTP to anyone.
+3. `npm run check:config` validates configuration without printing values. Run `npm run check:config -- --probe` on authorized staging credentials to check Postgres connectivity (SELECT 1), Redis PING and SMTP authentication. It sends no production mail and invokes no paid AI models.
+4. Local integration fixture: `npm install` in the app and `cd scripts/local-integration-fixtures && npm install --ignore-scripts`; return to repo root and `bash scripts/run-local-integration.sh`. Node 24, OpenSSL, curl and local TCP sockets are required. This starts disposable PGlite/PostgreSQL-protocol DB, Redis REST emulator executing Lua, TLS SMTP capture server, and a stub model endpoint. All test credentials/data are synthetic. No real cloud service or account is used. Install fixture dependencies separately; never bundle them into the app. The fixture intentionally skips old migration 0006 to test the forward repair 0007.
+5. On the Vercel project, inspect the actual plan and Usage baseline. Configure free available Firewall protections; begin a proposed custom rule in observation/log mode when supported, inspect legitimate traffic, then approve an enforcement change. Prioritize abusive authentication and expensive AI POST routes; do not challenge API clients indiscriminately or block OAuth callback paths. WAF and Redis rate limits are independent layers. Do not enable paid WAF options without owner approval.
+6. Spend Management is a Pro/eligible Enterprise feature, not a Hobby spend-limit control. On Hobby use the automatic usage notifications, usage breakdown, application quotas and polling/cache optimizations. On eligible paid plans agree on a specific monthly budget and notification thresholds with the owner; never enable automatic deployment pausing without explicit downtime approval. See https://vercel.com/docs/spend-management and https://vercel.com/docs/vercel-firewall/vercel-waf/usage-and-pricing.
+7. Inspect Neon Backup & Restore/history-window settings for the actual project. Test restore to a separate disposable branch only; restoring the main branch can overwrite live data and interrupt connections. Confirm actual hosted AI/market endpoints, signup, reset email delivery, admin OTP enrollment and Redis concurrency before approving a production rollout.
+
+A passing local fixture is not evidence that the live provider credentials, cloud plan, Vercel firewall, billing settings or database recovery configuration have been configured.

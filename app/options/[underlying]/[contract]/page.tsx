@@ -15,7 +15,7 @@ import {
   Landmark,
   Compass,
 } from "lucide-react"
-import { LumoraMark } from "@/components/lumora-mark"
+import { Navbar } from "@/components/navbar"
 import { getQuote } from "@/lib/market"
 import {
   parseContractSlug,
@@ -199,27 +199,7 @@ export default async function OptionContractPage({ params }: PageProps) {
 
       <div className="relative min-h-screen bg-[var(--background)] text-foreground">
         {/* Navigation Header */}
-        <header className="relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6 border-b border-[var(--line)]">
-          <Link href="/" className="flex items-center gap-2.5 text-foreground">
-            <LumoraMark className="h-7 w-7" />
-            <span className="font-heading font-semibold tracking-tight">Lumora AI</span>
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/options-analysis"
-              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors hidden sm:block"
-            >
-              Options Intelligence
-            </Link>
-            <Link
-              href={`/markets?symbol=${encodeURIComponent(terminalSymbol)}`}
-              className="btn btn--primary rounded-full px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5"
-            >
-              <span>Launch Terminal</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </header>
+        <Navbar terminalHref={`/markets?symbol=${encodeURIComponent(terminalSymbol)}`} />
 
         {/* Breadcrumb Navigation */}
         <nav className="mx-auto max-w-5xl px-6 pt-6 pb-2 text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">

@@ -4,20 +4,20 @@
   "description": "AI-powered global stock intelligence platform",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#faf9f6",
-  "theme_color": "#0b0b0b",
+  "background_color": "#fffdf5",
+  "theme_color": "#101010",
   "icons": [
     {
-      "src": "/lumora-logo.png",
+      "src": "/lumora-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/lumora-logo.png",
+      "src": "/lumora-icon-v2.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

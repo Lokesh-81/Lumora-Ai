@@ -33,13 +33,9 @@ export const metadata: Metadata = {
     canonical: "https://www.lumoraai.in",
   },
   icons: {
-    icon: [
-      { url: "/lumora-logo.png", type: "image/png" },
-      { url: "/lumora-logo-white.png", type: "image/png", media: "(prefers-color-scheme: dark)" },
-      { url: "/favicon.ico", sizes: "any" },
-    ],
-    shortcut: "/lumora-logo.png",
-    apple: "/lumora-logo.png",
+    icon: [{ url: "/lumora-icon-v2.png", type: "image/png", sizes: "512x512" }],
+    shortcut: "/lumora-icon-v2.png",
+    apple: "/lumora-icon-192.png",
   },
   openGraph: {
     title: "Lumora AI — AI Stock Analysis & Market Intelligence",
@@ -141,8 +137,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0b0b" },
+    { media: "(prefers-color-scheme: light)", color: "#fffdf5" },
+    { media: "(prefers-color-scheme: dark)", color: "#101010" },
   ],
 }
 

@@ -11,7 +11,7 @@ import { authClient } from "@/lib/auth-client"
 import { toast } from "@/lib/toast"
 import { ISO_COUNTRIES, FALLBACK_TIMEZONES } from "@/lib/regions"
 
-type ThemeMode = "dark" | "light" | "system"
+type ThemeMode = "dark" | "light"
 type NotifPrefs = Record<string, boolean>
 
 const NOTIF_KEYS = [
@@ -340,7 +340,7 @@ export function ProfileClient({ user }: {
   // *selected* theme against the *persisted* theme — never against a value that
   // drifts during the session. Save enables the instant they differ and only
   // disables again after a successful save resets this baseline.
-  const normalizedInitialTheme = (["light", "dark", "system"].includes(user.theme) ? user.theme : "light") as ThemeMode
+  const normalizedInitialTheme = (user.theme === "dark" ? "dark" : "light") as ThemeMode
   const [theme, setTheme] = useState<ThemeMode>(normalizedInitialTheme)
   const savedThemeRef = useRef<ThemeMode>(normalizedInitialTheme)
 
@@ -786,8 +786,7 @@ export function ProfileClient({ user }: {
                   <p className="body mb-3 flex items-center gap-1.5 font-medium"><Monitor className="h-4 w-4 text-gold/70" />Theme</p>
                   <div className="flex gap-3">
                     {([{ mode: "dark" as ThemeMode, icon: Moon, label: "Dark", desc: "Easy on the eyes" },
-                      { mode: "light" as ThemeMode, icon: Sun, label: "Light", desc: "Classic bright" },
-                      { mode: "system" as ThemeMode, icon: Monitor, label: "System", desc: "Match device" }]).map((t) => {
+                      { mode: "light" as ThemeMode, icon: Sun, label: "Ivory white", desc: "Classic bright" }]).map((t) => {
                       const Icon = t.icon
                       const active = theme === t.mode
                       return (

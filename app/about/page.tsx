@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRight, CheckCircle2, Compass, Cpu, Database, Eye, Globe2, Shield, Sparkles } from "lucide-react"
 import { LumoraMark } from "@/components/lumora-mark"
+import { Navbar } from "@/components/navbar"
 
 export const metadata: Metadata = {
   title: "About Lumora AI — Mission, Methodology & Market Data Intelligence",
@@ -32,7 +33,7 @@ const aboutSchema = {
       "Lumora AI builds computational intelligence tools, technical chart visualizers, and derivative analysis platforms for global and Indian equities.",
     contactPoint: {
       "@type": "ContactPoint",
-      email: "support@lumoraai.in",
+      email: "lumora.verify@gmail.com",
       contactType: "customer support",
     },
   },
@@ -71,26 +72,7 @@ export default function AboutPage() {
 
       <div className="relative min-h-screen bg-[var(--background)] text-foreground">
         {/* Navigation Bar */}
-        <header className="relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6 border-b border-[var(--line)]">
-          <Link href="/" className="flex items-center gap-2.5 text-foreground">
-            <LumoraMark className="h-7 w-7" />
-            <span className="font-heading font-semibold tracking-tight">Lumora AI</span>
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/markets"
-              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Markets Terminal
-            </Link>
-            <Link
-              href="/markets"
-              className="btn btn--primary rounded-full px-4 py-1.5 text-xs font-semibold"
-            >
-              Launch Terminal
-            </Link>
-          </div>
-        </header>
+        <Navbar />
 
         {/* Hero Section */}
         <main className="relative z-10 mx-auto max-w-4xl px-6 py-12 lg:py-16 space-y-16">
@@ -173,7 +155,7 @@ export default function AboutPage() {
                 &bull; <strong>Strict Privacy:</strong> We do not sell user data. Your research watchlists and trade setups remain strictly confidential.
               </p>
               <p>
-                &bull; <strong>Direct Support:</strong> Contact our team anytime at <code className="text-foreground">support@lumoraai.in</code> for questions, feedback, or integration inquiries.
+                &bull; <strong>Direct Support:</strong> Contact our team anytime at <code className="text-foreground">lumora.verify@gmail.com</code> for questions, feedback, or integration inquiries.
               </p>
             </div>
           </section>

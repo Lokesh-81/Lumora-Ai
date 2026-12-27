@@ -2,6 +2,8 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRight, Layers, Sliders, Target, TrendingUp, Zap } from "lucide-react"
 import { LumoraMark } from "@/components/lumora-mark"
+import { ProductPreview } from "@/components/product-preview"
+import { Navbar } from "@/components/navbar"
 
 export const metadata: Metadata = {
   title: "AI Options Analysis & Option Chain Intelligence | Lumora AI",
@@ -84,26 +86,7 @@ export default function OptionsAnalysisPage() {
 
       <div className="relative min-h-screen bg-[var(--background)] text-foreground">
         {/* Navigation Bar */}
-        <header className="relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6 border-b border-[var(--line)]">
-          <Link href="/" className="flex items-center gap-2.5 text-foreground">
-            <LumoraMark className="h-7 w-7" />
-            <span className="font-heading font-semibold tracking-tight">Lumora AI</span>
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/markets"
-              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Markets Terminal
-            </Link>
-            <Link
-              href="/markets"
-              className="btn btn--primary rounded-full px-4 py-1.5 text-xs font-semibold"
-            >
-              Launch Terminal
-            </Link>
-          </div>
-        </header>
+        <Navbar />
 
         {/* Hero Section */}
         <main className="relative z-10 mx-auto max-w-4xl px-6 py-12 lg:py-16 space-y-16">
@@ -136,6 +119,7 @@ export default function OptionsAnalysisPage() {
               </Link>
             </div>
           </section>
+          <ProductPreview kind="options" title="Options intelligence" />
 
           {/* Answer Box for AEO */}
           <section className="glass-card rounded-2xl border p-6 sm:p-8 space-y-4" style={{ borderColor: "var(--line)" }}>

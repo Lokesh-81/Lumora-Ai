@@ -1,42 +1,11 @@
 import type { Metadata, Viewport } from "next"
 import { cookies } from "next/headers"
-import { Sora, Inter, JetBrains_Mono, Instrument_Serif } from "next/font/google"
 import { ThemeProvider } from "@/components/theme-provider"
-import { AmbientBackground } from "@/components/ambient-background"
 import { PageTransition } from "@/components/page-transition"
-import { EntranceScreen } from "@/components/entrance-screen"
 import { getFullUser } from "@/lib/session"
 import type { ReactNode } from "react"
 import "./globals.css"
-
-const sora = Sora({
-  subsets: ["latin"],
-  variable: "--font-heading",
-  display: "swap",
-  weight: ["300", "400", "500", "600", "700"],
-})
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-  weight: ["300", "400", "500", "600"],
-})
-
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-  weight: ["400", "500"],
-})
-
-const instrument = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: "italic",
-  variable: "--font-serif",
-  display: "swap",
-})
+import "./cinematic.css"
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.lumoraai.in"),
@@ -66,6 +35,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/lumora-logo.png", type: "image/png" },
+      { url: "/lumora-logo-white.png", type: "image/png", media: "(prefers-color-scheme: dark)" },
       { url: "/favicon.ico", sizes: "any" },
     ],
     shortcut: "/lumora-logo.png",
@@ -127,7 +97,7 @@ const siteStructuredData = {
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "customer support",
-        email: "support@lumoraai.in",
+        email: "lumora.verify@gmail.com",
       },
       sameAs: [
         "https://twitter.com/LumoraAI",
@@ -171,8 +141,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f1ea" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c0d0f" },
+    { media: "(prefers-color-scheme: light)", color: "#faf9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0b" },
   ],
 }
 
@@ -197,7 +167,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sora.variable} ${inter.variable} ${mono.variable} ${instrument.variable}`}
+      className={activeTheme === "dark" ? "dark dark-root" : "light-root"}
       suppressHydrationWarning
     >
       <head>
@@ -213,8 +183,6 @@ export default async function RootLayout({
           }}
         />
         <ThemeProvider initial={activeTheme}>
-          <EntranceScreen />
-          <AmbientBackground />
           <PageTransition>{children}</PageTransition>
         </ThemeProvider>
       </body>

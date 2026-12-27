@@ -236,7 +236,7 @@ export function PriceChart({
             key={t.key}
             onClick={() => toggleIndicator(t.key)}
             className={`chip transition-colors ${activeIndicators.has(t.key) ? "" : "hover:text-[var(--text-primary)]"}`}
-            style={activeIndicators.has(t.key) ? { background: "var(--gold)", color: "#1a1407" } : undefined}
+            style={activeIndicators.has(t.key) ? { background: "var(--gold)", color: "var(--text-inverse)" } : undefined}
           >
             {t.label}
           </button>

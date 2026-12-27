@@ -2,9 +2,9 @@
 
 import { motion, AnimatePresence } from "motion/react"
 import { useTheme } from "./theme-provider"
-import { Moon, Sun, Monitor } from "lucide-react"
+import { Moon, Sun } from "lucide-react"
 
-const ICONS = { dark: Moon, light: Sun, system: Monitor } as const
+const ICONS = { dark: Moon, light: Sun } as const
 
 export function ThemeToggle() {
   const { theme, resolved, cycleTheme } = useTheme()

@@ -238,15 +238,15 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
   const watchlist = REGION_CONFIG[region].watchlist
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-32">
+    <div className="mx-auto w-full max-w-[1500px] px-6 pb-24">
       <div className="mb-6">
         <TickerTape />
       </div>
 
-      <div className="flex flex-col items-start gap-4 pb-6 pt-4">
+      <div className="lumora-market-grid"><aside className="lumora-instruments"><h2>Instruments</h2><p>Search supported markets</p>
         <SymbolSearch onSelect={handleSelect} />
 
-        <div className="flex w-full flex-wrap items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-3 mt-4">
           <div className="flex items-center gap-1.5 rounded-full p-0.5 glass">
             <Globe className="ml-2 h-3.5 w-3.5" style={{ color: "var(--text-tertiary)" }} />
             {REGIONS.map((r) => (
@@ -256,14 +256,14 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
                 className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   region === r ? "" : "hover:text-[var(--text-primary)]"
                 }`}
-                style={region === r ? { background: "var(--gold)", color: "#ffffff" } : { color: "var(--text-tertiary)" }}
+                style={region === r ? { background: "var(--gold)", color: "var(--text-inverse)" } : { color: "var(--text-tertiary)" }}
               >
                 {r}
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {watchlist.slice(0, 7).map((w) => (
+          <div className="lumora-instrument-list">
+            {watchlist.map((w) => (
               <button
                 key={w}
                 onClick={() => handleSelect({ symbol: w, name: w, exchange: "", type: "equity" })}
@@ -278,7 +278,7 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
             ))}
           </div>
         </div>
-      </div>
+      </aside><div className="lumora-market-detail">
 
       {quoteError && !quote ? (
         <div className="glass flex items-center gap-3 rounded-[32px] px-6 py-4 text-sm" style={{ border: "1px solid var(--neg-glow)", background: "var(--neg-glow)", color: "var(--neg)" }}>
@@ -296,7 +296,7 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
                 className={`chip font-medium uppercase tracking-wide transition-colors ${
                   range === r ? "" : "hover:border-[var(--gold-line)] hover:text-[var(--text-primary)]"
                 }`}
-                style={range === r ? { background: "var(--gold)", color: "#ffffff" } : { border: "1px solid var(--line)", color: "var(--text-tertiary)" }}
+                style={range === r ? { background: "var(--gold)", color: "var(--text-inverse)" } : { border: "1px solid var(--line)", color: "var(--text-tertiary)" }}
           >
             {r === "ytd" ? "YTD" : r === "max" ? "MAX" : r}
           </button>
@@ -406,7 +406,7 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
           <NewsPanel symbol={symbol} />
         </BentoCard>
       </div>
-    </div>
+    </div></div></div>
   )
 }
 

@@ -3,7 +3,7 @@
 // fallback chart generation, and resilient market quote endpoints.
 
 import { getCurrencyForSymbol } from "@/lib/currency"
-import { parseOptionQuery, suggestOptionContracts, getValidExpiries } from "@/lib/instrument"
+import { parseOptionQuery, suggestOptionContracts, getValidExpiries, STOCK_MASTER, INDEX_MASTER } from "@/lib/instrument"
 import { derivativeManager } from "@/lib/derivatives/manager"
 import { createExchangeInstrument } from "@/lib/derivatives/instruments"
 
@@ -771,6 +771,13 @@ const CURATED_SEARCH: SearchResult[] = [
   { symbol: "GBPUSD=X", name: "GBP / USD", exchange: "FX", type: "CURRENCY" },
   { symbol: "JPY=X", name: "USD / JPY", exchange: "FX", type: "CURRENCY" },
 ]
+
+// The landing ticker covers the local catalog without requesting thousands of remote instruments.
+export function getHomeTickerSymbols(): string[] {
+  return [...new Set(["AAPL", "MSFT", "NVDA", "TSLA", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "GOOGL", "AMZN", "META",
+    ...CURATED_SEARCH.filter(s => ["EQUITY", "INDEX", "ETF"].includes(s.type)).map(s => s.symbol),
+    ...STOCK_MASTER.map(s => s.symbol), ...INDEX_MASTER.map(s => s.symbol)])]
+}
 
 export async function searchSymbols(query: string): Promise<SearchResult[]> {
   const q = query.trim()

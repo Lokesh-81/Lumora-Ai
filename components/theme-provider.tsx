@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react"
 import { SWRConfig } from "swr"
 
-type Theme = "dark" | "light" | "system"
+type Theme = "dark" | "light"
 
 interface ThemeContext {
   theme: Theme

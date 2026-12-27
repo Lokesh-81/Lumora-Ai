@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react"
 import { LumoraMark } from "@/components/lumora-mark"
+import { Navbar } from "@/components/navbar"
 import { getQuote } from "@/lib/market"
 
 export const metadata: Metadata = {
@@ -108,26 +109,7 @@ export default async function Nifty50AIAnalysisPage() {
 
       <div className="relative min-h-screen bg-[var(--background)] text-foreground">
         {/* Navigation Bar */}
-        <header className="relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6 border-b border-[var(--line)]">
-          <Link href="/" className="flex items-center gap-2.5 text-foreground">
-            <LumoraMark className="h-7 w-7" />
-            <span className="font-heading font-semibold tracking-tight">Lumora AI</span>
-          </Link>
-          <div className="flex items-center gap-4">
-            <Link
-              href="/indian-stock-market-ai"
-              className="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors hidden sm:block"
-            >
-              Indian Equities
-            </Link>
-            <Link
-              href="/markets?symbol=%5ENSEI"
-              className="btn btn--primary rounded-full px-4 py-1.5 text-xs font-semibold"
-            >
-              Inspect NIFTY 50
-            </Link>
-          </div>
-        </header>
+        <Navbar />
 
         {/* Main Content */}
         <main className="relative z-10 mx-auto max-w-4xl px-6 py-12 lg:py-16 space-y-16">

@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowLeft, AlertTriangle, FileText, Mail } from "lucide-react"
 
 import { LumoraMark } from "@/components/lumora-mark"
+import { Navbar } from "@/components/navbar"
 
 export const metadata = {
   title: "Terms & Conditions — Lumora AI",
@@ -28,16 +29,7 @@ const SECTIONS = [
 export default function TermsPage() {
   return (
     <>
-      <header className="relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
-        <Link href="/" className="flex items-center gap-2.5 text-foreground">
-          <LumoraMark className="h-7 w-7" />
-          <span className="font-heading font-semibold tracking-tight">Lumora</span>
-        </Link>
-        <Link href="/sign-up" className="glass-card flex items-center gap-1.5 rounded-full px-4 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Sign up
-        </Link>
-      </header>
+      <Navbar />
 
       <main className="relative z-10 mx-auto max-w-6xl px-6 pb-32 pt-8">
         <div className="lg:grid lg:grid-cols-[280px_1fr] lg:gap-16">
@@ -235,8 +227,8 @@ export default function TermsPage() {
                     </p>
                     <div className="mt-4 flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-alt)] px-4 py-3">
                       <Mail className="h-4 w-4 text-muted-foreground" />
-                      <a href="mailto:support@lumoraai.in" className="text-sm font-medium text-foreground hover:text-gold transition-colors">
-                        support@lumoraai.in
+                      <a href="mailto:lumora.verify@gmail.com" className="text-sm font-medium text-foreground hover:text-gold transition-colors">
+                        lumora.verify@gmail.com
                       </a>
                     </div>
                   </Section>

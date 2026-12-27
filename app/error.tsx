@@ -13,7 +13,7 @@ export default function ErrorPage({
     <div className="relative min-h-screen flex items-center justify-center p-6 bg-[var(--bg-space,#030712)] text-[var(--text-primary,#ffffff)]">
       <AmbientBackground />
       <div className="relative z-10 flex flex-col items-center text-center max-w-md">
-        <p className="text-xs font-mono uppercase tracking-widest text-[#38bdf8] mb-3">Something went wrong</p>
+        <p className="text-xs font-mono uppercase tracking-widest text-neutral-400 mb-3">Something went wrong</p>
         <h1 className="text-2xl font-serif font-bold mb-4">Unexpected error</h1>
         <p className="text-sm text-[var(--text-secondary,#94a3b8)] mb-6 text-center">
           Lumora encountered an unexpected issue. Please try again.

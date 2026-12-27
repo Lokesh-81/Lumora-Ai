@@ -1,16 +1,13 @@
 "use client"
-
-import { motion } from "motion/react"
+import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
+import Link from "next/link"
+import { ThemeToggle } from "./theme-toggle"
+import { AccountMenu } from "./auth/account-menu"
 
-export function DashboardShell({ children }: { children: ReactNode }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-    >
-      {children}
-    </motion.div>
-  )
+export function DashboardShell({children}:{children:ReactNode}){
+  const pathname=usePathname()
+  const label=pathname==="/dashboard"?"Overview":pathname==="/chat"?"AI Research":pathname.split("/").filter(Boolean).pop()?.split("-").map(s=>s[0]?.toUpperCase()+s.slice(1)).join(" ")
+  return <><header className="lumora-workbar"><span>Research desk <span aria-hidden>/</span> <strong>{label}</strong></span><div><Link className="cin-btn" href="/markets">Search markets ↗</Link><ThemeToggle/><AccountMenu/></div></header>
+    <div className="lumora-work-content" key={pathname}>{children}</div><footer className="lumora-work-footer"><b>LUMORA-AI</b><span>Research &amp; education only</span><Link href="/#how">Help &amp; guide</Link></footer></>
 }

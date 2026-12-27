@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowLeft, Shield, Database, Cookie, Users, Lock, Mail, Eye, Clock, Globe } from "lucide-react"
 import { LumoraMark } from "@/components/lumora-mark"
+import { Navbar } from "@/components/navbar"
 
 export const metadata = {
   title: "Privacy Policy — Lumora AI",
@@ -28,16 +29,7 @@ const SECTIONS = [
 export default function PrivacyPage() {
   return (
     <>
-      <header className="relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
-        <Link href="/" className="flex items-center gap-2.5 text-foreground">
-          <LumoraMark className="h-7 w-7" />
-          <span className="font-heading font-semibold tracking-tight">Lumora</span>
-        </Link>
-        <Link href="/" className="glass-card flex items-center gap-1.5 rounded-full px-4 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Lumora
-        </Link>
-      </header>
+      <Navbar />
 
       <main className="relative z-10 mx-auto max-w-6xl px-6 pb-32 pt-8">
         <div className="lg:grid lg:grid-cols-[260px_1fr] lg:gap-14">
@@ -125,7 +117,7 @@ export default function PrivacyPage() {
 
                   <Section id="retention" title="8. Retention and Deletion" icon={Clock}>
                     <p>We retain account and Service information for as long as reasonably necessary to provide the Service, maintain security, resolve disputes, and meet legal obligations. Retention periods can vary by data type and by the backup or retention practices of infrastructure providers.</p>
-                    <p className="mt-3">To request access, correction, export, or deletion of information associated with your account, contact <a className="font-medium text-foreground underline underline-offset-4" href="mailto:support@lumoraai.in">support@lumoraai.in</a> from your account email. We may need to verify your request. Some information may need to be retained where required or permitted by law.</p>
+                    <p className="mt-3">To request access, correction, export, or deletion of information associated with your account, contact <a className="font-medium text-foreground underline underline-offset-4" href="mailto:lumora.verify@gmail.com">lumora.verify@gmail.com</a> from your account email. We may need to verify your request. Some information may need to be retained where required or permitted by law.</p>
                   </Section>
 
                   <Section id="security" title="9. Security" icon={Lock}>
@@ -148,7 +140,7 @@ export default function PrivacyPage() {
                     <p>For privacy questions, data requests, or grievances relating to this policy, contact:</p>
                     <div className="mt-4 flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-alt)] px-4 py-3">
                       <Mail className="h-4 w-4 text-muted-foreground" />
-                      <a href="mailto:support@lumoraai.in" className="text-sm font-medium text-foreground hover:text-gold transition-colors">support@lumoraai.in</a>
+                      <a href="mailto:lumora.verify@gmail.com" className="text-sm font-medium text-foreground hover:text-gold transition-colors">lumora.verify@gmail.com</a>
                     </div>
                   </Section>
                 </div>

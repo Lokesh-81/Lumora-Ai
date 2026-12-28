@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { StatusNotice } from "@/components/error-screen"
 import { AnimatePresence, motion } from "motion/react"
 import { authClient, useSession } from "@/lib/auth-client";
 import { logActivity } from "@/app/actions/activity";
@@ -199,6 +200,7 @@ export function AiAnalysis({
   const [loading, setLoading] = useState(false)
   const [horizon, setHorizon] = useState<string>("swing")
   const [error, setError] = useState<string | null>(null)
+  const [errorStatus, setErrorStatus] = useState<403 | 429 | 503 | null>(null)
   const [progressMsg, setProgressMsg] = useState("")
   const [retryCount, setRetryCount] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
@@ -208,6 +210,7 @@ export function AiAnalysis({
   const doStream = useCallback(async (sym: string, hz: string, attempt = 0) => {
     setLoading(true)
     setError(null)
+    setErrorStatus(null)
     setData(null)
     setProgressMsg("Initializing…")
 
@@ -235,6 +238,7 @@ export function AiAnalysis({
       })
 
       if (!res.ok) {
+        if (res.status === 403 || res.status === 429 || res.status === 503) setErrorStatus(res.status)
         const err = await res.json().catch(() => ({ error: "Request failed" }))
         throw new Error(err.error || `HTTP ${res.status}`)
       }
@@ -423,7 +427,7 @@ export function AiAnalysis({
 
       {error && (
         <div className="relative mt-5 border-t pt-5" style={{ borderColor: "var(--line)" }}>
-          <div className="glass flex items-start gap-3 rounded-[28px] border p-4" style={{ borderColor: "var(--gold-line)", background: "var(--gold-glow)" }}>
+          {errorStatus ? <StatusNotice code={errorStatus} /> : <div className="glass flex items-start gap-3 rounded-[28px] border p-4" style={{ borderColor: "var(--gold-line)", background: "var(--gold-glow)" }}>
             <div className="flex-1 text-sm text-foreground/90">{error}</div>
             <button
               onClick={run}
@@ -431,7 +435,7 @@ export function AiAnalysis({
             >
               <RefreshCw className="mr-1 h-3 w-3" /> Retry
             </button>
-          </div>
+          </div>}
         </div>
       )}
 

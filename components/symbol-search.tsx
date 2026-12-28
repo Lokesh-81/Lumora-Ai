@@ -227,7 +227,7 @@ export function SymbolSearch({ onSelect }: { onSelect: (result: SearchResult) =>
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute z-[100] mt-2 w-full overflow-hidden rounded-[24px] border border-neutral-300 dark:border-neutral-700/80 bg-white dark:bg-[#0c121e] backdrop-blur-2xl shadow-2xl shadow-black/20 dark:shadow-black/70 ring-1 ring-black/10 dark:ring-white/10"
+            className="absolute z-[100] mt-2 w-full overflow-hidden rounded-[24px] border border-neutral-300 dark:border-neutral-700/80 bg-panel backdrop-blur-2xl shadow-2xl shadow-black/20 dark:shadow-black/70 ring-1 ring-black/10 dark:ring-white/10"
           >
             <div ref={listRef} className="max-h-[380px] overflow-y-auto p-2 scrollbar-thin">
               {q.trim() ? (

@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { motion, AnimatePresence } from "motion/react"
 import ReactMarkdown from "react-markdown"
+import { StatusNotice } from "@/components/error-screen"
 import {
   Send,
   Plus,
@@ -119,6 +120,7 @@ export function ChatClient() {
 
   const [loadingMsgs, setLoadingMsgs] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [errorStatus, setErrorStatus] = useState<403 | 429 | 503 | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -231,6 +233,7 @@ export function ChatClient() {
   async function selectConversation(id: number) {
     if (streaming) handleStopGenerating()
     setError(null)
+    setErrorStatus(null)
     setActiveId(id)
     syncUrl({ conv: id })
   }
@@ -238,6 +241,7 @@ export function ChatClient() {
   async function startNew() {
     if (streaming) handleStopGenerating()
     setError(null)
+    setErrorStatus(null)
     setActiveId(null)
     setMessages([])
     syncUrl({ conv: null })
@@ -355,6 +359,7 @@ export function ChatClient() {
     const content = text.trim()
     if (!content || streaming) return
     setError(null)
+    setErrorStatus(null)
     isInterruptedRef.current = false
     isUserScrolledUpRef.current = false
 
@@ -395,6 +400,10 @@ export function ChatClient() {
       })
 
       if (!res.ok || !res.body) {
+        if (res.status === 403 || res.status === 429 || res.status === 503) {
+          setErrorStatus(res.status)
+          throw new Error("Request could not be completed.")
+        }
         const errText = await res.text().catch(() => "")
         throw new Error(errText || `Request failed (${res.status})`)
       }
@@ -669,7 +678,7 @@ export function ChatClient() {
           <div ref={endRef} />
         </div>
 
-        {error && <p className="meta px-5 pb-1 text-rose-400">{error}</p>}
+        {error && (errorStatus ? <div className="mx-4 mb-2"><StatusNotice code={errorStatus} /></div> : <p role="alert" className="text-sm px-5 pb-1 text-text-secondary">{error}</p>)}
 
         {/* Suggested prompts - only shown before starting conversation */}
         {messages.length === 0 && (
@@ -696,7 +705,7 @@ export function ChatClient() {
               aria-label="Attach"
               className="mb-0.5 shrink-0 rounded-lg p-1.5 transition-colors hover:bg-foreground/[0.06]"
               style={{ color: "var(--text-tertiary)" }}
-              onClick={() => setError("Attachments are not supported yet.")}
+              onClick={() => { setErrorStatus(null); setError("Attachments are not supported yet.") }}
             >
               <Paperclip className="h-4 w-4" />
             </button>

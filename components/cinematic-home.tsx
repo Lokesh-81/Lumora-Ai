@@ -62,7 +62,7 @@ const chapters=[
   {id:"options",label:"Options AI",title:"Study the contract.",desc:"Explore strike ladders, expiries, open interest and volatility. Distinguish market quotes from theoretical estimates.",href:"/options-analysis",cta:"Explore options"},
 ]
 function Screenshot({id}:{id:string}) {
-  return <><img className="cin-shot cin-shot-light" src={`/lumora/${id}.webp`} width={1348} height={926} alt={`Illustrative ${id} workspace in porcelain theme`} loading="lazy" decoding="async" draggable={false}/><img className="cin-shot cin-shot-dark" src={`/lumora/${id}-dark.webp`} width={1348} height={926} alt={`Illustrative ${id} workspace in dark theme`} loading="lazy" decoding="async" draggable={false}/></>
+  return <><img className="cin-shot cin-shot-light" src={`/lumora/${id}.webp`} width={1348} height={926} alt={`Illustrative ${id} workspace in ivory theme`} loading="lazy" decoding="async" draggable={false}/><img className="cin-shot cin-shot-dark" src={`/lumora/${id}-dark.webp`} width={1348} height={926} alt={`Illustrative ${id} workspace in dark theme`} loading="lazy" decoding="async" draggable={false}/></>
 }
 function PlaneScreen({id}:{id:string}) {
   return <><div className="cin-window"><span><i/><i/><i/></span><b>lumoraai.in / {id}</b><small>Interface preview</small></div><Screenshot id={id}/></>
@@ -105,8 +105,8 @@ export function CinematicHero() {
     <div className="cin-grid" aria-hidden/>
     <div className="cin-copy">
       <p className="cin-eyebrow">AI-powered market intelligence</p>
-      <h1><span className="cin-mask"><span>The market,</span></span>{" "}<span className="cin-mask cin-focus"><span>in focus.</span></span></h1>
-      <p className="cin-intro">Global markets. Quantitative analysis. AI research.<br/>Understand the data in one connected workspace.</p>
+      <h1><span className="cin-mask"><span>Research stocks.</span></span>{" "}<span className="cin-mask cin-focus"><span>Think with AI.</span></span></h1>
+      <p className="cin-intro">Explore Indian and global markets, analyze charts and compare instruments.<br/>Get context for your own research in one workspace.</p>
       <div className="cin-actions"><StartFreeButton className="cin-btn cin-primary">Get started free</StartFreeButton><Link className="cin-btn" href="/markets">Explore markets</Link></div>
     </div>
     <div ref={host} className="cin-hero-stage" aria-label="Three-dimensional illustrated product preview">

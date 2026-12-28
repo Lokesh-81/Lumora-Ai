@@ -34,3 +34,5 @@ pid=$!
 for x in $(seq 1 20); do curl -fsS http://127.0.0.1:3100/ -o /dev/null && break; sleep .4; done
 node scripts/integration-smoke.mjs
 if [[ "${LUMORA_CSP_BROWSER_TEST:-}" == 1 ]]; then node scripts/csp-browser-smoke.mjs; fi
+
+if [[ "${LUMORA_UI_BROWSER_TEST:-}" == 1 ]]; then node scripts/ui-browser-smoke.mjs; fi

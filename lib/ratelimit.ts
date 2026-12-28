@@ -5,6 +5,7 @@ import "server-only"
 // On serverless deployments each warm instance has its own buckets.
 
 import { isIP } from "node:net"
+import { securityEvent } from "@/lib/security-events"
 import { randomUUID } from "node:crypto"
 import { requireDistributedProtection, redisCommand } from "@/lib/redis"
 
@@ -111,6 +112,7 @@ export async function enforceRateLimit(
   if (!redisUrl && !redisToken && !requireDistributedProtection()) {
     const local = rateLimit(key, limit, windowMs)
     if (local.ok) return null
+    securityEvent("rate_limit_denied")
     const retryAfter = Math.max(1, Math.ceil((local.resetAt - Date.now()) / 1000))
     return Response.json({ error: message }, {
       status: 429,
@@ -119,6 +121,7 @@ export async function enforceRateLimit(
   }
 
   if (!redisUrl || !redisToken) {
+    securityEvent("rate_limit_unavailable")
     return Response.json({ error: "Request protection is temporarily unavailable." }, {
       status: 503,
       headers: { "Cache-Control": "no-store" },
@@ -137,6 +140,7 @@ export async function enforceRateLimit(
       throw new Error("Invalid Redis rate-limit result")
     }
     if (allowed === 1) return null
+    securityEvent("rate_limit_denied")
 
     const retryAfter = Math.max(1, Math.ceil((resetAt - now) / 1000))
     return Response.json({ error: message }, {
@@ -148,6 +152,7 @@ export async function enforceRateLimit(
     })
   } catch {
     // Never log the URL, token, command payload, or provider response.
+    securityEvent("rate_limit_unavailable")
     return Response.json({ error: "Request protection is temporarily unavailable." }, {
       status: 503,
       headers: { "Cache-Control": "no-store" },

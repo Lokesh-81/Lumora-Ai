@@ -1,4 +1,6 @@
-import { timingSafeEqual } from "node:crypto"
+import { cronAction, cronAuthorized, cronSecretConfigured } from "@/lib/cron-policy"
+import { securityEvent } from "@/lib/security-events"
+import { redisCommand, redisConfigured } from "@/lib/redis"
 import { NextResponse } from "next/server"
 import { processIntelligentStockNotifications, processWhatsNewForUser } from "@/lib/notifications/stock-digest"
 import { db } from "@/lib/db"
@@ -17,29 +19,44 @@ export async function POST(req: Request) {
   return handleCron(req)
 }
 
-function safeSecretEqual(received: string, expected: string): boolean {
-  const a = Buffer.from(received)
-  const b = Buffer.from(expected)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
 async function handleCron(req: Request) {
-  const cronSecret = process.env.CRON_SECRET
-  if (!cronSecret || cronSecret.length < 32) {
-    console.error("[Lumora Security] CRON_SECRET is missing or too short; cron endpoint is disabled.")
+  const secret = process.env.CRON_SECRET
+  if (!cronSecretConfigured(secret)) {
+    securityEvent("cron_not_configured")
     return NextResponse.json({ error: "Cron endpoint is not configured." }, { status: 503 })
   }
-
-  // Accept the secret only in the Authorization header. Query-string secrets
-  // leak into browser history, analytics, proxy logs, and referrer headers.
-  const authHeader = req.headers.get("authorization") || ""
-  const match = authHeader.match(/^Bearer\s+(.+)$/i)
-  if (!match || !safeSecretEqual(match[1], cronSecret)) {
+  if (!cronAuthorized(req.headers.get("authorization"), secret)) {
+    securityEvent("cron_unauthorized")
     return NextResponse.json({ error: "Unauthorized cron request" }, { status: 401 })
   }
 
-  const url = new URL(req.url)
-  const action = url.searchParams.get("action")
+  const action = cronAction(new URL(req.url))
+  if (!action) {
+    securityEvent("cron_action_denied")
+    return NextResponse.json({ error: "Invalid cron action." }, { status: 400 })
+  }
+
+  // No emails, database queries, or model calls on this authenticated readiness check.
+  // Real notification jobs must acquire a shared, expiring lock before doing work.
+  // Fail closed if Redis is missing or unreachable.
+  try {
+    if (!redisConfigured()) throw Error("Cron shared protection unavailable")
+    if (action === "health") {
+      if (await redisCommand<string>(["PING"]) !== "PONG") throw Error("Unexpected Redis response")
+      return NextResponse.json({ ok: true, ready: true })
+    }
+    // A single lock covers BOTH job types. Its TTL exceeds the function's maximum
+    // duration and stays in place after completion, suppressing bursts and overlap.
+    const acquired = await redisCommand<string|null>(["SET", "lumora:cron:notifications:lock", "1", "EX", 90, "NX"])
+    if (acquired === null) {
+      securityEvent("cron_duplicate")
+      return NextResponse.json({ error: "A notification run is already active or cooling down." }, { status: 409, headers: { "Retry-After": "90" } })
+    }
+    if (acquired !== "OK") throw Error("Unexpected lock response")
+  } catch {
+    securityEvent("cron_protection_unavailable")
+    return NextResponse.json({ error: "Cron protection temporarily unavailable." }, { status: 503 })
+  }
 
   try {
     const startTime = Date.now()
@@ -74,8 +91,8 @@ async function handleCron(req: Request) {
       elapsedMs,
       timestamp: new Date().toISOString(),
     })
-  } catch (err) {
-    console.error("[Cron Notifications Error]", { name: err instanceof Error ? err.name : "UnknownError" })
+  } catch {
+    securityEvent("cron_job_failed")
     return NextResponse.json(
       {
         success: false,

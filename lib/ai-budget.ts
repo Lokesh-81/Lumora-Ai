@@ -1,4 +1,5 @@
 import "server-only"
+import { securityEvent } from "@/lib/security-events"
 import { createHash } from "node:crypto"
 import { getSession } from "@/lib/session"
 import { redisCommand, redisConfigured, requireDistributedProtection } from "@/lib/redis"
@@ -39,8 +40,9 @@ export async function consumeAiBudget(userId:string):Promise<Response|null>{
  const limits=[limitInt(process.env.LUMORA_AI_USER_DAILY,15,500),limitInt(process.env.LUMORA_AI_GLOBAL_DAILY,250,50000),4]
  const ttls=[ttlDay+60,ttlDay+60,120]
  try{
-  if(!redisConfigured()&&(requireDistributedProtection()||process.env.UPSTASH_REDIS_REST_URL||process.env.UPSTASH_REDIS_REST_TOKEN))return failure(503,"AI request protection is temporarily unavailable.")
+  if(!redisConfigured()&&(requireDistributedProtection()||process.env.UPSTASH_REDIS_REST_URL||process.env.UPSTASH_REDIS_REST_TOKEN)){securityEvent("ai_protection_unavailable");return failure(503,"AI request protection is temporarily unavailable.")}
   const ok=redisConfigured()?await redisCommand<number>(["EVAL",quotaScript,keys.length,...keys,...limits,...ttls]):localBudget(keys,limits,ttls)
-  return ok===1||ok===true?null:failure(429,"AI usage limit reached. Please try again later.",60)
- }catch{return failure(503,"AI request protection is temporarily unavailable.")}
+  if(ok===1||ok===true)return null
+  securityEvent("ai_quota_denied");return failure(429,"AI usage limit reached. Please try again later.",60)
+ }catch{securityEvent("ai_protection_unavailable");return failure(503,"AI request protection is temporarily unavailable.")}
 }

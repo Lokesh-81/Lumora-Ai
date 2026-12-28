@@ -1,6 +1,9 @@
 name: Security regression checks
 on:
   pull_request:
+  schedule:
+    - cron: "31 3 * * 1"
+  workflow_dispatch:
   push:
     branches: [main]
 permissions:

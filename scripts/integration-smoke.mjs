@@ -140,5 +140,32 @@ try{
  check('NIFTY landing renders without hardcoded quote',r.status===200&&!String(r.data).includes('24,090.85'))
  r=await api(anonymous,'/api/cron/notifications')
  check('Unauthorized scheduled notification trigger denied',r.status===401)
+ const cronHeaders={Authorization:'Bearer '+process.env.CRON_SECRET}
+ const beforeCron=await ctl('/stats')
+ r=await api(anonymous,'/api/cron/notifications?action=health',undefined,{headers:cronHeaders})
+ check('Authorized cron readiness succeeds without dispatch',r.ok&&r.data.ready===true)
+ r=await api(anonymous,'/api/cron/notifications?action=health',undefined,{headers:{Authorization:'Bearer wrong-test-secret'}})
+ check('Incorrect cron credential denied',r.status===401)
+ r=await api(anonymous,'/api/cron/notifications?action=invalid',undefined,{headers:cronHeaders})
+ check('Unknown cron action rejected',r.status===400)
+ r=await api(anonymous,'/api/cron/notifications?action=health&action=digest',undefined,{headers:cronHeaders})
+ check('Duplicated cron action rejected',r.status===400)
+ r=await api(anonymous,'/api/cron/notifications?token=local-test-not-a-real-secret',undefined,{headers:cronHeaders})
+ check('Query-string credentials rejected even with valid header',r.status===400)
+ await ctl('/redis-down')
+ r=await api(anonymous,'/api/cron/notifications?action=health',undefined,{headers:cronHeaders})
+ check('Cron readiness fails closed during Redis outage',r.status===503)
+ r=await api(anonymous,'/api/cron/notifications',undefined,{headers:cronHeaders})
+ check('Cron dispatch fails closed during Redis outage',r.status===503)
+ await ctl('/redis-up')
+ // Set a lock ONLY in the disposable Redis fixture, so no bulk notifications run.
+ const locked=await fetch('https://127.0.0.1:55443/',{method:'POST',headers:{Authorization:'Bearer local-only-redis-token','Content-Type':'application/json'},body:JSON.stringify(['SET','lumora:cron:notifications:lock','1','EX',90,'NX'])}).then(v=>v.json())
+ check('Local cron shared lock can be acquired',locked.result==='OK')
+ for(const action of ['digest','whats-new']){
+   r=await api(anonymous,'/api/cron/notifications?action='+action,undefined,{headers:cronHeaders})
+   check('Concurrent cron action blocked: '+action,r.status===409&&r.headers.get('retry-after')==='90')
+ }
+ const afterCron=await ctl('/stats')
+ check('Health checks and blocked cron actions send no email or model requests',beforeCron.emails===afterCron.emails&&beforeCron.aiCalls===afterCron.aiCalls)
  console.log('LOCAL INTEGRATION:',passed,'checks passed')
 }finally{await db.end()}

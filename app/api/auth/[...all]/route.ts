@@ -1,3 +1,4 @@
+import { securityEvent } from "@/lib/security-events"
 import { auth, otpDelivery } from "@/lib/auth"
 import { toNextJsHandler } from "better-auth/next-js"
 import { db } from "@/lib/db"
@@ -40,9 +41,9 @@ function error(msg: string, status: number): Response {
 }
 
 export async function POST(request: Request) {
-  if (!mutationOriginAllowed(request)) return error("Invalid request origin.",403)
+  if (!mutationOriginAllowed(request)) { securityEvent("auth_origin_denied"); return error("Invalid request origin.",403) }
   try { return await handlePost(request) }
-  catch { return error("Authentication is temporarily unavailable. Please try again.",503) }
+  catch { securityEvent("auth_service_unavailable"); return error("Authentication is temporarily unavailable. Please try again.",503) }
 }
 
 async function handlePost(request: Request) {
@@ -156,13 +157,13 @@ async function safeForward(request: Request, body?: Record<string, any>): Promis
   try {
     const delivery = { failed: false }
     const response = await otpDelivery.run(delivery, () => betterHandler.POST(request))
-    if (delivery.failed) return error("Email delivery is temporarily unavailable. Please try again.", 503)
+    if (delivery.failed) { securityEvent("auth_service_unavailable"); return error("Email delivery is temporarily unavailable. Please try again.", 503) }
     if (!response.ok) {
       const cloned = response.clone()
       const resBody = await cloned.json().catch(() => ({}))
       const msg = String((resBody as Record<string, unknown>)?.message || (resBody as Record<string, unknown>)?.error || "Request failed.")
       if (response.status >= 500) {
-        console.error("[AUTH] upstream authentication service failure", { status: response.status })
+        securityEvent("auth_service_unavailable")
         return error("Authentication is temporarily unavailable. Please try again.", 503)
       }
       if (response.status === 422 || response.status === 409) {

@@ -153,8 +153,7 @@ function VerifyEmailInner() {
           setSuccess(true)
           const navTimer = setTimeout(() => {
             if (mountedRef.current) {
-              router.push("/")
-              router.refresh()
+              window.location.assign("/")
             }
           }, 1200)
           toastTimer.current = navTimer

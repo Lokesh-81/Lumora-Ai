@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { ThemeProvider } from "@/components/theme-provider"
 import { CommandPalette } from "@/components/command-palette"
+import { SecurityBoundary } from "@/components/security-boundary"
 import { PageTransition } from "@/components/page-transition"
 import type { ReactNode } from "react"
 import "./globals.css"
@@ -160,12 +161,9 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased" suppressHydrationWarning>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=(document.cookie.match(/(?:^|; )lumora-theme=([^;]+)/)||[])[1]||localStorage.getItem("lumora-theme")||"${activeTheme}";if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.classList.add("dark-root");document.documentElement.classList.remove("light-root");}else{document.documentElement.classList.remove("dark");document.documentElement.classList.remove("dark-root");document.documentElement.classList.add("light-root");}}catch(e){}})();`,
-          }}
-        />
+        <script src="/lumora/theme-bootstrap.js" />
         <ThemeProvider initial={activeTheme}>
+          <SecurityBoundary />
           <PageTransition>{children}</PageTransition>
           <CommandPalette />
         </ThemeProvider>

@@ -522,7 +522,7 @@ export function ProfileClient({ user }: {
     setBusy(true)
     try {
       await deleteAccount(delPw)
-      router.push("/")
+      window.location.assign("/")
     } catch (e: any) { setError(e?.message || "Failed to delete account"); setBusy(false) }
   }
 

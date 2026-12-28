@@ -1,6 +1,8 @@
 import Link from "next/link"
 import { LumoraMark } from "@/components/lumora-mark"
 
+export const dynamic = "force-dynamic"
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <main className="relative min-h-screen w-full">

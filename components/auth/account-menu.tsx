@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useCallback } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { authClient, useSession } from "@/lib/auth-client"
@@ -24,7 +23,6 @@ function initials(name?: string | null, email?: string | null) {
 
 export function AccountMenu() {
   const { data: session, isPending } = useSession()
-  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [coords, setCoords] = useState<{ top: number; right: number } | null>(null)
@@ -71,8 +69,7 @@ export function AccountMenu() {
     setSigningOut(true)
     await authClient.signOut()
     setOpen(false)
-    router.push("/")
-    router.refresh()
+    window.location.assign("/")
   }
 
   if (isPending) {

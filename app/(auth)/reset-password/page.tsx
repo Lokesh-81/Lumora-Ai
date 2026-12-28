@@ -1,7 +1,7 @@
 "use client"
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { motion, AnimatePresence } from "motion/react"
 import { ArrowLeft, CheckCircle2, Loader2, AlertCircle, Eye, EyeOff, RefreshCw, KeyRound, Lock, Mail, Info } from "lucide-react"
@@ -11,7 +11,6 @@ import { LumoraMark } from "@/components/lumora-mark"
 const RESEND_COOLDOWN = 60
 
 function ResetPasswordInner() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const emailFromUrl = searchParams.get("email") || ""
 
@@ -114,7 +113,7 @@ function ResetPasswordInner() {
       }
       if (mountedRef.current) {
         setSuccess(true)
-        setTimeout(() => { mountedRef.current && (router.push("/"), router.refresh()) }, 1500)
+        setTimeout(() => { mountedRef.current && window.location.assign("/") }, 1500)
       }
     } catch (err) {
       if (mountedRef.current) setError(err instanceof Error ? err.message : "Verification failed")

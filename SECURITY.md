@@ -71,7 +71,7 @@ Before deploying this release, set server-only environment variables:
 - Optional `LUMORA_AI_USER_DAILY` (default 15), `LUMORA_AI_GLOBAL_DAILY` (default 250). Counters reset at UTC midnight. Four AI requests per account per minute; these are request limits, not billing guarantees.
 - Keep market and model API credentials server-side. Check data licensing before enabling shared quote caching.
 
-Verify in a staging deployment: verified account vs anonymous/unverified AI access, per-user and global limits across instances, consent ownership, successful signup/verification/reset, admin TOTP and replay resistance, no authenticated response in shared CDN cache, and provider/Redis outage behavior. Test backup restore separately. The CSP currently permits inline scripts/styles required by the static Next.js application; a nonce migration needs browser regression testing and would affect static rendering.
+Verify in a staging deployment: verified account vs anonymous/unverified AI access, per-user and global limits across instances, consent ownership, successful signup/verification/reset, admin TOTP and replay resistance, no authenticated response in shared CDN cache, and provider/Redis outage behavior. Test backup restore separately. Public static documents retain inline hydration scripts to preserve CDN delivery, but deny inline event handlers. Authenticated/account-recovery pages use per-request script nonces with no inline script allowance, and API responses deny scripts entirely. Inline CSS remains necessary for UI/chart animations. Navigation across the CSP boundary reloads the document.
 
 Vercel operations: inspect actual invocation count, transfer, cache hit ratio and active CPU alongside Redis commands and provider quotas. Configure billing alerts/spend controls where the plan offers them, restrict production deploys and environment access, enable repository dependency/secret scanning and WAF rules appropriate to the plan, and verify database point-in-time backups. These settings require owner access; source changes alone do not enable them.
 
@@ -86,3 +86,11 @@ Vercel operations: inspect actual invocation count, transfer, cache hit ratio an
 7. Inspect Neon Backup & Restore/history-window settings for the actual project. Test restore to a separate disposable branch only; restoring the main branch can overwrite live data and interrupt connections. Confirm actual hosted AI/market endpoints, signup, reset email delivery, admin OTP enrollment and Redis concurrency before approving a production rollout.
 
 A passing local fixture is not evidence that the live provider credentials, cloud plan, Vercel firewall, billing settings or database recovery configuration have been configured.
+
+
+## CSP and cron operational checks
+
+- Strict route matchers cover all account and workspace pages. When adding another private page, update both the proxy matcher and CSP route scope tests. Public-to-private document navigation must not carry the public CSP into the private workspace.
+- Local browser regression: supply a Playwright Core module and Chromium executable, set `LUMORA_CSP_BROWSER_TEST=1`, then run the local integration runner. Checks include nonce freshness, hydration, no-cache, navigation across policy boundaries and script-free API responses.
+- Set `CRON_SECRET` as a server-only, randomly generated secret of at least 32 characters in Vercel Production. Missing/short secrets produce a deployment preflight warning and the cron endpoint remains disabled (503). Unauthenticated requests get 401 after valid configuration. Never put a secret in a URL. Setting it does not install a cron schedule or send notification mail; approve any schedule/recipient changes separately.
+- For a Neon restore drill, first verify the live project and recovery window; restore only to a disposable branch. Verify schema/table presence and an approved read-only sample or count without exporting personal data. Record the restore time and remaining recovery window, then remove the test branch only with owner authorization. A local database test is not evidence of Neon recovery.

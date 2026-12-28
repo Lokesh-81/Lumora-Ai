@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "motion/react"
 import Link from "next/link"
 import { Trash2, ArrowUpRight, ArrowDownRight, Minus, Plus, LineChart, FileText } from "lucide-react"
 import { deleteSavedAnalysis } from "@/app/actions/saved-analysis"
-import { useRouter } from "next/navigation"
 
 type Analysis = {
   id: number
@@ -27,7 +26,6 @@ export function SavedAnalysisClient({ analyses: initial }: { analyses: Analysis[
   const [items, setItems] = useState(initial)
   const [removing, setRemoving] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
 
   useEffect(() => { setItems(initial) }, [initial])
 
@@ -54,7 +52,7 @@ export function SavedAnalysisClient({ analyses: initial }: { analyses: Analysis[
         <motion.button
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
-          onClick={() => router.push("/markets")}
+          onClick={() => window.location.assign("/markets")}
           className="lm-btn lm-btn--gold flex items-center gap-2 px-4 py-2.5 text-xs"
         >
           <Plus className="h-3.5 w-3.5" />New analysis
@@ -90,7 +88,7 @@ export function SavedAnalysisClient({ analyses: initial }: { analyses: Analysis[
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
-            onClick={() => router.push("/markets")}
+            onClick={() => window.location.assign("/markets")}
             className="btn btn--gold sweep mt-6"
           >
             <Plus className="h-3.5 w-3.5" />Analyze a stock

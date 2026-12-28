@@ -18,6 +18,7 @@ if(!set(['SMTP_USER','SMTP_USERNAME','EMAIL_USER','GMAIL_USER']))problems.push('
 if(!set(['SMTP_PASS','SMTP_PASSWORD','GMAIL_APP_PASSWORD','EMAIL_PASS']))problems.push('SMTP password')
 if(!set(['GEMINI_API_KEY','OPENAI_API_KEY','ANTHROPIC_API_KEY']))problems.push('At least one supported AI provider key')
 for(const [key,max] of [['LUMORA_AI_USER_DAILY',500],['LUMORA_AI_GLOBAL_DAILY',50000]])if(present(key)&&(!/^\d+$/.test(env[key])||Number(env[key])<1||Number(env[key])>max))problems.push(key+' (invalid budget)')
+if(!present("CRON_SECRET")||env.CRON_SECRET.length<32)console.warn("CRON_SECRET missing or too short: cron remains disabled until configured.")
 if(problems.length){console.error('Configuration not ready:');for(const p of problems)console.error(' - '+p);process.exitCode=1}
 else{
  console.log('Production configuration shape: PASS (values redacted)')

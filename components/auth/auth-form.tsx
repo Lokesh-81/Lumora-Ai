@@ -84,8 +84,7 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
           const errMsg = (result.error as Record<string, unknown>).message || (result.error as Record<string, unknown>).error || "Invalid email or password"
           throw new Error(String(errMsg))
         }
-        router.push("/")
-        router.refresh()
+        window.location.assign("/")
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong")

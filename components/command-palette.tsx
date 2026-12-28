@@ -1,5 +1,6 @@
 "use client"
 import {useEffect,useRef,useState} from "react"
+import {crossesCspBoundary} from "@/components/security-boundary"
 import {useRouter} from "next/navigation"
 import {Search,ArrowUpRight,X} from "lucide-react"
 const pages=[["Markets","/markets"],["AI Analysis","/ai-stock-analysis"],["AI Research","/chat"],["Options","/options-analysis"],["Watchlist","/watchlist"],["Portfolio","/portfolio"],["Trade planner","/trade-planner"],["How to use","/#how"],["Profile","/profile"],["FAQ","/faq"]]
@@ -8,6 +9,6 @@ export function CommandPalette(){
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setOpen(v=>!v)}};document.addEventListener("keydown",key);return()=>document.removeEventListener("keydown",key)},[])
  useEffect(()=>{if(open){dialog.current?.showModal();input.current?.focus()}else if(dialog.current?.open)dialog.current.close()},[open])
  const matches=pages.filter(([label])=>label.toLowerCase().includes(query.trim().toLowerCase()))
- function go(href:string){setOpen(false);setQuery("");router.push(href)}
+ function go(href:string){setOpen(false);setQuery("");if(crossesCspBoundary(href))window.location.assign(href);else router.push(href)}
  return <dialog ref={dialog} onClose={()=>setOpen(false)} onCancel={()=>setOpen(false)} className="lumora-command"><div className="flex justify-between items-center gap-3 border-b border-[var(--line)] p-4"><Search size={20}/><input ref={input} value={query} onChange={e=>setQuery(e.target.value.slice(0,100))} placeholder="Search pages or market symbols" className="flex-1 min-w-0 bg-transparent outline-none" aria-label="Search pages or market symbols" onKeyDown={e=>{if(e.key==="Enter"){if(matches.length===1)go(matches[0][1]);else if(query.trim())go("/markets?symbol="+encodeURIComponent(query.trim().toUpperCase()))}}}/><button aria-label="Close search" onClick={()=>setOpen(false)}><X size={19}/></button></div><div className="p-3 space-y-1">{query.trim()&&<button className="lumora-command-link" onClick={()=>go("/markets?symbol="+encodeURIComponent(query.trim().toUpperCase()))}>Search {query.trim()} in markets<ArrowUpRight size={16}/></button>}{matches.map(([label,href])=><button className="lumora-command-link" key={href} onClick={()=>go(href)}>{label}<ArrowUpRight size={16}/></button>)}</div><p className="px-4 py-3 text-xs text-muted-foreground border-t border-[var(--line)]">Enter to navigate · Esc to close</p></dialog>
 }

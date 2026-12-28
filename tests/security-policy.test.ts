@@ -49,3 +49,15 @@ test("cookie-authenticated POST only accepts canonical or explicitly configured 
  assert.equal(trustedMutationOrigin("https://lumoraai.in.attacker.test",["https://lumoraai.in"]),false)
  assert.equal(trustedMutationOrigin("null",[]),false)
 })
+
+import { isStrictDocumentPath, strictDocumentPolicy } from "../lib/csp-policy"
+test("private documents and auth routes use nonce CSP, public markets remain static-policy",()=>{
+ for(const p of ["/admin","/dashboard","/watchlist","/chat","/sign-up","/sign-in","/forgot-password","/reset-password","/verify-email","/profile","/portfolio","/activity","/compare","/notifications","/trade-planner","/saved-analysis","/admin/subpath"])assert.equal(isStrictDocumentPath(p),true,p)
+ for(const p of ["/","/markets","/api/admin/verify","/admin-public","/faq"])assert.equal(isStrictDocumentPath(p),false,p)
+ const policy=strictDocumentPolicy("test-nonce")
+ const script=policy.split("; ").find(v=>v.startsWith("script-src "))
+ assert.equal(script,"script-src 'self' 'nonce-test-nonce'")
+ assert.ok(policy.includes("script-src-attr 'none'"))
+ assert.ok(policy.includes("base-uri 'none'"))
+ assert.ok(!policy.includes("'unsafe-eval'"))
+})

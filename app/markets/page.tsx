@@ -30,7 +30,7 @@ export default async function MarketsPage({ searchParams }: { searchParams?: Pro
     <>
       <Navbar />
 
-      <main className="relative z-10">
+      <main className="relative z-10 overflow-x-clip">
         <div className="relative mx-auto w-full max-w-[1500px] px-6 pb-2 pt-8">
           <div className="pointer-events-none absolute -inset-40 opacity-40" style={{ background: 'radial-gradient(circle at 30% 0%, var(--gold-glow-strong), transparent 60%)' }} />
           <div className="relative">

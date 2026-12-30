@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowRight, HelpCircle, Search, ShieldAlert, Sparkles } from "lucide-react"
+import { ArrowRight, HelpCircle, Search, ShieldAlert } from "lucide-react"
 import { LumoraMark } from "@/components/lumora-mark"
 import { Navbar } from "@/components/navbar"
 

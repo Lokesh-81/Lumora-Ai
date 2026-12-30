@@ -61,6 +61,7 @@ export interface OptionContract {
   theta: number | null
   vega: number | null
   openInterest: number | null
+  openInterestChange?: number | null
   volume: number | null
   change: number | null
   changePercent: number | null

@@ -84,10 +84,12 @@ class DerivativesManager {
   /**
    * Main entry point for option chain data.
    */
+  async getOptionChain(request: OptionChainRequest & {expiry?:undefined}, underlyingQuote: {price:number;change:number;changePercent:number;name:string}): Promise<OptionChainData>
+  async getOptionChain(request: OptionChainRequest, underlyingQuote: {price:number;change:number;changePercent:number;name:string}): Promise<OptionChainData|null>
   async getOptionChain(
     request: OptionChainRequest,
     underlyingQuote: { price: number; change: number; changePercent: number; name: string }
-  ): Promise<OptionChainData> {
+  ): Promise<OptionChainData | null> {
     const cacheKey = `${request.symbol}:${request.expiry ?? "DEFAULT"}`
     const cached = this.chainCache.get(cacheKey)
     if (cached && Date.now() - cached.cachedAt < cached.ttl) {
@@ -100,7 +102,7 @@ class DerivativesManager {
     for (const provider of configured) {
       try {
         const chain = await provider.getOptionChain(request, underlyingQuote)
-        if (chain && chain.isLiveData && chain.contracts.length > 0) {
+        if (chain && chain.isLiveData && chain.contracts.length > 0 && (!request.expiry || chain.expiry === request.expiry) && chain.contracts.every(c=>c.expiry===chain.expiry)) {
           chain.availableProviders = configured.map((p) => p.name)
           this.chainCache.set(cacheKey, { data: chain, cachedAt: Date.now(), ttl: 15000 })
           return chain
@@ -115,6 +117,7 @@ class DerivativesManager {
     const validExpiries = getValidExpiries(request.symbol)
     const expiries = validExpiries.map((e) => e.date)
     const selectedExpiry = request.expiry ?? expiries[0]
+    if(!selectedExpiry || !expiries.includes(selectedExpiry)) return null
 
     const { calls, puts, atmStrike } = generateOptionChainInstruments(
       request.symbol,
@@ -140,7 +143,7 @@ class DerivativesManager {
       volume: null,
       change: null,
       changePercent: null,
-      tradingsymbol: inst.tradingsymbol,
+      // No exchange-confirmed contract identifier without a provider.
     }))
 
     const resolved = resolveUnderlying(request.symbol)
@@ -166,9 +169,9 @@ class DerivativesManager {
       availableProviders: configured.map((p) => p.name),
       notice: {
         type: "AUTHENTICATION_REQUIRED",
-        title: "Contract Resolved (Feed Unavailable)",
+        title: "Indicative option structure (feed unavailable)",
         message:
-          "Real exchange option contracts have been identified and mapped to exchange tradingsymbols. Live streaming derivative fields (LTP, OI, Volume, IV, Greeks) require broker credentials (e.g. Zerodha Kite, Upstox, Dhan HQ, or Angel One) configured in the environment.",
+          "Strikes and calendar dates are estimates, not exchange-confirmed listings (holidays may change expiries). Actual premium, OI, volume, IV and exchange Greeks require a configured data provider.",
         actionable: "Configure Broker API",
       },
     }

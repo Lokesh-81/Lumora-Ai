@@ -18,6 +18,7 @@ export class UpstoxOptionsProvider implements IDerivativeProvider {
   readonly name = "Upstox API v2"
   readonly supportedSegments: DerivativeSegment[] = ["NFO", "BFO"]
 
+  private expiryCache=new Map<string,{dates:string[];at:number}>()
   private getAccessToken(): string | undefined {
     return process.env.UPSTOX_ACCESS_TOKEN || process.env.UPSTOX_API_KEY
   }
@@ -102,7 +103,8 @@ export class UpstoxOptionsProvider implements IDerivativeProvider {
     if (code === "SENSEX") return "BSE_INDEX|SENSEX"
     if (code === "BANKEX") return "BSE_INDEX|BANKEX"
 
-    return `NSE_EQ|${code}`
+    const isins:Record<string,string>={RELIANCE:"INE002A01018",TCS:"INE467B01029",INFY:"INE009A01021",HDFCBANK:"INE040A01034",ICICIBANK:"INE090A01021",SBIN:"INE062A01020"}
+    return isins[code]&&underlyingSymbol.endsWith(".NS")?`NSE_EQ|${isins[code]}`:""
   }
 
   async getQuote(instrument: ExchangeInstrument): Promise<DerivativeQuote | null> {
@@ -183,11 +185,24 @@ export class UpstoxOptionsProvider implements IDerivativeProvider {
 
     const token = this.getAccessToken()!
     const instKey = this.mapInstrumentKey(request.symbol)
-    const validExpiries = getValidExpiries(request.symbol)
-    const expiries = validExpiries.map((e) => e.date)
-    const selectedExpiry = request.expiry ?? expiries[0]
-
+    if(!instKey)return null
     try {
+      // Read actual provider listings instead of guessing holiday-adjusted expiry dates.
+      let cached=this.expiryCache.get(instKey)
+      if(!cached||Date.now()-cached.at>300000){
+        const listing=await fetch("https://api.upstox.com/v2/option/contract?instrument_key="+encodeURIComponent(instKey),{headers:{Accept:"application/json",Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(5000)})
+        if(!listing.ok)return null
+        const result=await listing.json()
+        if(result.status!=="success"||!Array.isArray(result.data))return null
+        const dates=[...new Set<string>(result.data.filter((c:any)=>c.underlying_key===instKey&&typeof c.expiry==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(c.expiry)).map((c:any)=>c.expiry))].sort()
+        if(!dates.length)return null
+        cached={dates,at:Date.now()}
+        if(this.expiryCache.size>100)this.expiryCache.clear()
+        this.expiryCache.set(instKey,cached)
+      }
+      const expiries=cached.dates
+      const selectedExpiry=request.expiry??expiries[0]
+      if(!selectedExpiry||!expiries.includes(selectedExpiry))return null
       const url = `https://api.upstox.com/v2/option/chain?instrument_key=${encodeURIComponent(instKey)}&expiry_date=${encodeURIComponent(selectedExpiry)}`
       const res = await fetch(url, {
         headers: {
@@ -204,7 +219,7 @@ export class UpstoxOptionsProvider implements IDerivativeProvider {
 
       for (const row of json.data) {
         const strike = Number(row.strike_price)
-        if (isNaN(strike)) continue
+        if (!Number.isFinite(strike) || strike<=0 || row.expiry!==selectedExpiry || row.underlying_key!==instKey) continue
 
         // Call option side
         if (row.call_options) {
@@ -224,6 +239,7 @@ export class UpstoxOptionsProvider implements IDerivativeProvider {
             theta: g.theta != null ? Number(g.theta) : null,
             vega: g.vega != null ? Number(g.vega) : null,
             openInterest: md.oi != null ? Number(md.oi) : null,
+            openInterestChange: md.oi != null && md.prev_oi != null ? Number(md.oi)-Number(md.prev_oi) : null,
             volume: md.volume != null ? Number(md.volume) : null,
             change: md.close_price && md.ltp ? Number(md.ltp) - Number(md.close_price) : null,
             changePercent:
@@ -254,6 +270,7 @@ export class UpstoxOptionsProvider implements IDerivativeProvider {
             theta: g.theta != null ? Number(g.theta) : null,
             vega: g.vega != null ? Number(g.vega) : null,
             openInterest: md.oi != null ? Number(md.oi) : null,
+            openInterestChange: md.oi != null && md.prev_oi != null ? Number(md.oi)-Number(md.prev_oi) : null,
             volume: md.volume != null ? Number(md.volume) : null,
             change: md.close_price && md.ltp ? Number(md.ltp) - Number(md.close_price) : null,
             changePercent:
@@ -271,7 +288,7 @@ export class UpstoxOptionsProvider implements IDerivativeProvider {
 
       const totalCallOI = contracts.filter((c) => c.type === "CE").reduce((sum, c) => sum + (c.openInterest ?? 0), 0)
       const totalPutOI = contracts.filter((c) => c.type === "PE").reduce((sum, c) => sum + (c.openInterest ?? 0), 0)
-      const pcr = totalCallOI > 0 && totalPutOI > 0 ? totalPutOI / totalCallOI : null
+      const pcr = totalCallOI > 0 && contracts.some(c=>c.type==="PE") && contracts.every(c=>c.openInterest!=null&&Number.isFinite(c.openInterest)) ? totalPutOI / totalCallOI : null
 
       const resolved = resolveUnderlying(request.symbol)
 
@@ -293,8 +310,8 @@ export class UpstoxOptionsProvider implements IDerivativeProvider {
         timestamp: Date.now(),
         notice: {
           type: "LIVE_CONFIRMED",
-          title: "Live Derivative Feed Active",
-          message: "Live NFO/BFO option quotes, real Greeks, and IV streaming from Upstox API v2.",
+          title: "Provider option chain snapshot",
+          message: "Option quotes and Greeks returned by Upstox API v2; quotes may be delayed.",
           provider: this.name,
         },
       }

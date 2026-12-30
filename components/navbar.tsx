@@ -5,7 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   ArrowUpRight, ChevronDown, Menu, Search, X, ChartNoAxesCombined,
-  Globe, ChartLine, Sparkles, MessageSquare, Bookmark, Layers,
+  Globe, ChartLine, Brain, MessageSquare, Bookmark, Layers,
   GitCompare, ClipboardList, Star, Briefcase,
   type LucideIcon,
 } from "lucide-react"
@@ -28,7 +28,7 @@ const GROUPS: readonly NavGroup[] = [
   },
   {
     id: "research", label: "Research",
-    featured: { label: "AI stock analysis", href: "/ai-stock-analysis", description: "Understand fundamentals, technicals and market context with AI.", icon: Sparkles },
+    featured: { label: "AI stock analysis", href: "/ai-stock-analysis", description: "Understand fundamentals, technicals and market context with AI.", icon: Brain },
     links: [
       { label: "AI research chat", href: "/chat", description: "Ask questions about stocks and markets", icon: MessageSquare },
       { label: "Saved analysis", href: "/saved-analysis", description: "Revisit your research", icon: Bookmark },
@@ -36,7 +36,7 @@ const GROUPS: readonly NavGroup[] = [
   },
   {
     id: "tools", label: "Tools",
-    featured: { label: "Options AI", href: "/options-analysis", description: "Explore option chains, strikes and contracts.", icon: Layers },
+    featured: { label: "Options terminal", href: "/options-analysis/terminal", description: "Expiries, option chains, Greeks and payoff analysis.", icon: Layers },
     links: [
       { label: "Compare", href: "/compare", description: "Compare instruments side by side", icon: GitCompare },
       { label: "Trade planner", href: "/trade-planner", description: "Organize your trading setups", icon: ClipboardList },
@@ -215,8 +215,8 @@ export function Navbar({ terminalHref }: { terminalHref?: string } = {}) {
               </div>
             )
           })}
-          <Link className="lumora-nav-guide" href="/#how" prefetch={false} onClick={closeMenus}
-            onPointerEnter={() => { clearTimers(); clicked.current = null; setOpenGroup(null) }}>How to use</Link>
+          <a className="lumora-nav-guide" href={pathname==="/"?"#how":"/#how"} onClick={closeMenus}
+            onPointerEnter={() => { clearTimers(); clicked.current = null; setOpenGroup(null) }}>How to use</a>
         </nav>
         <div className="lumora-navright">
           <button type="button" className="lumora-nav-search" onClick={showSearch} aria-label="Search stocks and pages" title="Search stocks and pages (Ctrl or Command + K)">
@@ -248,7 +248,7 @@ export function Navbar({ terminalHref }: { terminalHref?: string } = {}) {
                 </div>
               </div>
             })}
-            <Link href="/#how" className="lumora-mobile-guide" prefetch={false} onClick={closeMenus}>How to use<ArrowUpRight size={18} aria-hidden="true" /></Link>
+            <a href={pathname==="/"?"#how":"/#how"} className="lumora-mobile-guide" onClick={closeMenus}>How to use<ArrowUpRight size={18} aria-hidden="true" /></a>
           </div>
           <div className="lumora-mobile-actions">
             {!session?.user && <Link href="/sign-in" prefetch={false} onClick={closeMenus}>Sign in</Link>}

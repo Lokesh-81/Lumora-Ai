@@ -47,7 +47,7 @@ const pageFaqSchema = {
       name: "What are the expiry days for Indian index options?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "NSE index and equity options (NIFTY, BANKNIFTY, FINNIFTY) expire on the last Thursday of the contract month. BSE index options (SENSEX, BANKEX) expire on the last Friday of the contract month.",
+        text: "NSE monthly index and equity options generally expire on the last Tuesday of the contract month, and BSE monthly index options on the last Thursday. NIFTY and SENSEX also have weekly expiries. Exchange holidays may change the dates.",
       },
     },
   ],

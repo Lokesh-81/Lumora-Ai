@@ -51,7 +51,7 @@ const niftyFaqSchema = {
       name: "How are NIFTY 50 option strikes organized?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "NIFTY 50 derivative contracts on the National Stock Exchange (NSE) trade in standard 50-point strike step intervals (e.g. 24,000, 24,050, 24,100, 24,150, 24,200) with monthly expiries on the last Thursday of each contract month.",
+        text: "NIFTY 50 derivative contracts on the National Stock Exchange (NSE) trade in standard 50-point strike step intervals (e.g. 24,000, 24,050, 24,100, 24,150, 24,200) with monthly expiries on the last Tuesday of each contract month, subject to exchange holiday adjustments.",
       },
     },
     {
@@ -202,7 +202,7 @@ export default function Nifty50AIAnalysisPage() {
                   How does Lumora AI resolve natural language NIFTY queries?
                 </h3>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  Lumora AI maps queries like &quot;NIFTY 50 24150 PE&quot; or &quot;NIFTY AUG 24150 CE&quot; into canonical exchange instruments (`NFO:NIFTY-AUG-24150-PE`), synchronizing the current monthly Thursday expiry and centering the option chain around the live spot price.
+                  Lumora AI maps queries like &quot;NIFTY 50 24150 PE&quot; or &quot;NIFTY AUG 24150 CE&quot; into canonical exchange instruments (`NFO:NIFTY-AUG-24150-PE`), synchronizing the selected expiry (provider-confirmed when available) and centering the option chain around the live spot price.
                 </p>
               </div>
             </div>

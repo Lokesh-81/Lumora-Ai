@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, memo } from "react"
 import { motion, AnimatePresence } from "motion/react"
 import useSWR from "swr"
+import { OptionPayoff } from "./option-payoff"
 import {
   Loader2,
   AlertCircle,
@@ -70,6 +71,8 @@ export function OptionChain({
   const [typeFilter, setTypeFilter] = useState<"ALL" | "CE" | "PE">("ALL")
   const [strikeRange, setStrikeRange] = useState<number>(10) // ± 10 strikes around ATM
   const [modelMode, setModelMode] = useState<"exchange" | "theoretical">("exchange")
+  const [volatility,setVolatility]=useState(15)
+  const [rate,setRate]=useState(6.5)
   const tableRef = useRef<HTMLDivElement>(null)
 
   // Parse if input symbol was a specific option query (e.g. "NIFTY 50 24150 PE" or "NFO:NIFTY-SEP-24150-PE")
@@ -82,7 +85,7 @@ export function OptionChain({
   const { data, isLoading, error } = useSWR(
     `/api/options?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiry=${encodeURIComponent(expiry)}` : ""}`,
     fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 15000 }
+    { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false, dedupingInterval: 15000 }
   )
 
   useEffect(() => {
@@ -97,15 +100,14 @@ export function OptionChain({
             const m = d.toLocaleDateString("en-US", { month: "short" }).toUpperCase()
             return m === tUpper || e.toUpperCase().includes(tUpper)
           })
-          setExpiry(matched ?? data.data.expiry ?? data.data.expiries[0])
-        } else {
-          setExpiry(data.data.expiry ?? data.data.expiries[0])
+          if(matched && matched!==data.data.expiry)setExpiry(matched)
         }
       }
     }
   }, [data, expiry, targetExpiry])
 
   const chain: OptionChainData | null = data?.data ?? null
+  const activeExpiry=expiry||chain?.expiry||""
   const available = data?.available ?? false
 
   // Determine EXACT single ATM strike based on minimum absolute difference to spot
@@ -145,13 +147,13 @@ export function OptionChain({
 
   // Compute time to expiry in years for theoretical Black-Scholes calculation
   const timeToExpiryYears = useMemo(() => {
-    if (!expiry) return 7 / 365
-    const expDate = new Date(expiry)
+    if (!activeExpiry) return 7 / 365
+    const expDate = new Date(activeExpiry+(chain?.segment==="US_OPTIONS"?"T21:00:00Z":"T10:00:00Z"))
     const now = new Date()
     const diffMs = expDate.getTime() - now.getTime()
     const diffDays = Math.max(0.5, diffMs / (1000 * 60 * 60 * 24))
     return diffDays / 365
-  }, [expiry])
+  }, [activeExpiry,chain?.segment])
 
   // Matrix rows (Calls on Left, Strike in Center, Puts on Right)
   const matrixRows = useMemo<StrikeMatrixRow[]>(() => {
@@ -170,8 +172,8 @@ export function OptionChain({
       const isATM = Math.abs(strike - atmStrike) < 0.001
       const isTarget = targetStrike !== undefined && Math.abs(strike - targetStrike) < 0.01
 
-      const callTheoretical = spot > 0 ? calculateTheoreticalOption(spot, strike, timeToExpiryYears, 0.15, 0.065, "CE") : undefined
-      const putTheoretical = spot > 0 ? calculateTheoreticalOption(spot, strike, timeToExpiryYears, 0.15, 0.065, "PE") : undefined
+      const callTheoretical = spot > 0 ? calculateTheoreticalOption(spot, strike, timeToExpiryYears, volatility/100, rate/100, "CE") : undefined
+      const putTheoretical = spot > 0 ? calculateTheoreticalOption(spot, strike, timeToExpiryYears, volatility/100, rate/100, "PE") : undefined
 
       return {
         strike,
@@ -185,7 +187,7 @@ export function OptionChain({
         putTheoretical,
       }
     })
-  }, [chain, filteredStrikes, atmStrike, targetStrike, timeToExpiryYears])
+  }, [chain, filteredStrikes, atmStrike, targetStrike, timeToExpiryYears,volatility,rate])
 
   // Ladder rows (Sorted strictly by Strike ascending, grouping CE & PE together)
   const visibleLadderContracts = useMemo(() => {
@@ -212,11 +214,11 @@ export function OptionChain({
       chain.underlyingPrice,
       targetStrike,
       timeToExpiryYears,
-      0.15,
-      0.065,
+      volatility/100,
+      rate/100,
       targetType ?? "CE"
     )
-  }, [chain, targetStrike, targetType, timeToExpiryYears])
+  }, [chain, targetStrike, targetType, timeToExpiryYears,volatility,rate])
 
   if (isLoading && !chain) {
     return (
@@ -233,8 +235,9 @@ export function OptionChain({
         <AlertCircle className="h-8 w-8 text-amber-500" />
         <div className="text-sm font-semibold text-foreground">Option chain not available for {symbol}</div>
         <p className="max-w-md text-xs text-muted-foreground">
-          Options data is available for major index derivatives (NIFTY, BANKNIFTY, FINNIFTY, SENSEX) and listed equity derivatives.
+          The provider did not return this chain. Select another expiry or instrument. No prices are generated.
         </p>
+        {expiries.length>0&&<select aria-label="Select expiry" value={expiry} onChange={e=>setExpiry(e.target.value)} className="btn">{expiries.map(e=><option key={e} value={e}>{e}</option>)}</select>}
       </div>
     )
   }
@@ -244,9 +247,9 @@ export function OptionChain({
   return (
     <div className="p-6 space-y-6">
       {/* Top Stat Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
-          label="Live Spot Quote"
+          label="Underlying spot"
           value={fmtNA(chain.underlyingPrice)}
           change={
             chain.underlyingChangePercent != null
@@ -254,7 +257,7 @@ export function OptionChain({
               : undefined
           }
           positive={chain.underlyingChangePercent != null ? chain.underlyingChangePercent >= 0 : undefined}
-          hint="Exchange Spot (Active Live)"
+          hint="Provider snapshot · may be delayed"
         />
         <StatCard
           label="Exchange & Segment"
@@ -263,14 +266,19 @@ export function OptionChain({
         />
         <StatCard
           label="Market Data Mode"
-          value={isLive ? `Live Feed (${chain.provider})` : "Free Market-Data Mode"}
+          value={isLive ? chain.provider : "Indicative structure"}
           positive={isLive}
-          hint={isLive ? "Live streaming quotes active" : "Spot + Calendar Expiries Active"}
+          hint={isLive ? "Provider snapshot" : "Estimated calendar & strikes"}
+        />
+        <StatCard
+          label="Put / call OI ratio"
+          value={fmt(chain.pcr)}
+          hint="For this expiry · missing data shown as —"
         />
         <StatCard
           label="Nearest ATM Strike"
           value={atmStrike > 0 ? fmt(atmStrike, 0) : "—"}
-          hint="Calculated from live underlying spot"
+          hint="Calculated from the available spot quote"
         />
       </div>
 
@@ -294,30 +302,30 @@ export function OptionChain({
                   )}
                   {isLive ? (
                     <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      Live Feed
+                      Provider snapshot
                     </span>
                   ) : (
                     <span className="rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                      Free Tier (Spot Grounded)
+                      Indicative structure
                     </span>
                   )}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Underlying: <strong className="text-foreground">{chain.underlyingSymbol}</strong> @ ₹{fmtNA(chain.underlyingPrice)} · Strike: <strong className="text-foreground">{targetStrike}</strong> · Type: <strong className="text-foreground">{targetType ?? "CE/PE"}</strong> · Expiry: <strong className="text-foreground">{targetExpiry ?? expiry}</strong>
+                  Underlying: <strong className="text-foreground">{chain.underlyingSymbol}</strong> @ {fmtNA(chain.underlyingPrice)} · Strike: <strong className="text-foreground">{targetStrike}</strong> · Type: <strong className="text-foreground">{targetType ?? "CE/PE"}</strong> · Expiry: <strong className="text-foreground">{targetExpiry ?? expiry}</strong>
                 </p>
                 {targetTheoretical && modelMode === "theoretical" && (
                   <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-md bg-[var(--surface-alt)] px-2 py-1 font-mono border" style={{ borderColor: "var(--line)" }}>
-                      Theoretical Fair Value: <strong className="text-foreground">₹{targetTheoretical.theoreticalPrice}</strong> [MODELLED]
+                      Theoretical Fair Value: <strong className="text-foreground">{targetTheoretical.theoreticalPrice}</strong> [MODELLED]
                     </span>
                     <span className="rounded-md bg-[var(--surface-alt)] px-2 py-1 font-mono border" style={{ borderColor: "var(--line)" }}>
                       Model Delta: <strong className="text-foreground">{targetTheoretical.delta}</strong>
                     </span>
                     <span className="rounded-md bg-[var(--surface-alt)] px-2 py-1 font-mono border" style={{ borderColor: "var(--line)" }}>
-                      Daily Theta Decay: <strong className="text-foreground">₹{targetTheoretical.thetaDaily}</strong>
+                      Daily Theta Decay: <strong className="text-foreground">{targetTheoretical.thetaDaily}</strong>
                     </span>
                     <span className="rounded-md bg-[var(--surface-alt)] px-2 py-1 font-mono border" style={{ borderColor: "var(--line)" }}>
-                      Break-even: <strong className="text-foreground">₹{targetTheoretical.breakEven}</strong>
+                      Break-even: <strong className="text-foreground">{targetTheoretical.breakEven}</strong>
                     </span>
                   </div>
                 )}
@@ -337,20 +345,20 @@ export function OptionChain({
         <div className="glass-card rounded-2xl border p-4 sm:p-5" style={{ borderColor: "var(--line)" }}>
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3.5">
             <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-alt)] text-foreground border border-[var(--line)]">
                 <Radio className="h-4 w-4" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-foreground">
-                    Free Market-Data Mode Active
+                    Indicative chain · provider unavailable
                   </h4>
-                  <span className="rounded-md bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                    LEGITIMATE SOURCES ONLY
+                  <span className="rounded-md bg-[var(--surface-alt)] px-2 py-0.5 text-[9px] font-bold text-foreground border border-[var(--line)]">
+                    NOT EXCHANGE-CONFIRMED
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Exchange instruments ({chain.segment === "BFO" ? "BFO" : "NFO"}) and strike ladders are canonical and grounded in real-time underlying spot quotes. Real-time derivative streaming ticks (live traded option LTP, broker orderbook OI, and volume) require institutional feeds not provided on free tiers, so observed exchange columns display as <strong className="text-foreground">—</strong>. You can switch to <strong>Theoretical Model</strong> mode below to inspect Black-Scholes mathematical pricing and Greeks.
+                  Calendar dates and strikes are estimates; exchange holidays and listings may differ. An authenticated derivative data provider is required for actual option premiums, open interest, volume, IV and Greeks. Missing values remain <strong>—</strong>. Use Theoretical Model for explicitly hypothetical analytics.
                 </p>
               </div>
             </div>
@@ -364,10 +372,10 @@ export function OptionChain({
             </div>
             <div>
               <h4 className="font-heading text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Live Derivative Feed Active (via {chain.provider})
+                Provider snapshot · {chain.provider}
               </h4>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Streaming live exchange quotes with tick-by-tick derivative LTP, OI, and volume.
+                Quotes may be delayed. Provider fields are shown when available; not a streaming feed.
               </p>
             </div>
           </div>
@@ -377,20 +385,21 @@ export function OptionChain({
       {/* Control Bar: Expiry Tabs, View Toggle (Matrix / Ladder), Model Toggle, and Range Selector */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Expiry Selector Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           <div className="flex items-center gap-1 text-xs text-muted-foreground mr-1.5 shrink-0">
             <Calendar className="h-3.5 w-3.5" />
             <span className="text-[11px] font-semibold uppercase tracking-wider">Expiry:</span>
           </div>
           {expiries.map((exp) => {
-            const isSelected = exp === expiry
+            const isSelected = exp === activeExpiry
             return (
               <button
                 key={exp}
                 onClick={() => setExpiry(exp)}
+                aria-pressed={isSelected}
                 className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                   isSelected
-                    ? "bg-[var(--gold)] text-white shadow-sm"
+                    ? "bg-[var(--foreground)] text-[var(--background)] shadow-sm"
                     : "bg-[var(--surface-alt)] hover:bg-[var(--line)] text-foreground border"
                 }`}
                 style={!isSelected ? { borderColor: "var(--line)" } : undefined}
@@ -419,7 +428,7 @@ export function OptionChain({
               onClick={() => setModelMode("theoretical")}
               className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                 modelMode === "theoretical"
-                  ? "bg-blue-500/20 text-blue-600 dark:text-blue-400 font-bold shadow-sm"
+                  ? "bg-[var(--surface)] text-foreground font-bold shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -500,19 +509,23 @@ export function OptionChain({
 
       {/* Model Mode Label Banner */}
       {modelMode === "theoretical" && (
-        <div className="flex items-center justify-between rounded-xl px-4 py-2.5 text-xs bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-300">
+        <div className="flex items-center justify-between rounded-xl px-4 py-2.5 text-xs bg-[var(--surface-alt)] border border-[var(--line)] text-foreground">
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 shrink-0" />
             <span>
-              <strong>THEORETICAL / MODELLED ANALYTICS:</strong> Values calculated via Black-Scholes formula (r=6.5%, σ=15% ATM HV) using live underlying spot quote and calendar expiry time. <em>Not exchange-traded prices.</em>
+              <strong>THEORETICAL / MODELLED ANALYTICS:</strong> Values calculated via Black-Scholes formula (user-selected interest rate and assumed volatility) using the underlying quote and estimated expiry time. <em>Not exchange-traded prices.</em>
             </span>
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/20 shrink-0 ml-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--surface)] shrink-0 ml-2">
             MODELLED
           </span>
         </div>
       )}
 
+      {modelMode==="theoretical"&&<div className="flex flex-wrap gap-4 text-xs">
+        <label>Assumed annual volatility (%) <input aria-label="Assumed volatility" type="number" min="1" max="300" step="1" value={volatility} onChange={e=>setVolatility(Math.max(1,Math.min(300,Number(e.target.value)||1)))} className="btn w-24 ml-2"/></label>
+        <label>Assumed annual interest rate (%) <input aria-label="Assumed interest rate" type="number" min="0" max="30" step=".5" value={rate} onChange={e=>setRate(Math.max(0,Math.min(30,Number(e.target.value)||0)))} className="btn w-24 ml-2"/></label>
+      </div>}
       {/* Main Table: Matrix View (Calls | Strike | Puts) or Ladder View */}
       {viewMode === "matrix" ? (
         <div
@@ -617,8 +630,8 @@ export function OptionChain({
                         chain.underlyingPrice,
                         contract.strike,
                         timeToExpiryYears,
-                        0.15,
-                        0.065,
+                        volatility/100,
+                        rate/100,
                         contract.type
                       )
                     : undefined
@@ -638,6 +651,7 @@ export function OptionChain({
           </table>
         </div>
       )}
+      <OptionPayoff key={chain.underlyingSymbol+chain.expiry} chain={chain} atm={atmStrike} time={timeToExpiryYears} volatility={volatility/100} rate={rate/100} modelMode={modelMode}/>
     </div>
   )
 }
@@ -690,7 +704,7 @@ const MatrixRow = memo(function MatrixRow({
       {/* Call Metric 3 (Theta in theoretical mode, OI in exchange mode) */}
       <td className={`px-3 py-2.5 font-mono text-xs text-right tabular-nums text-muted-foreground whitespace-nowrap ${callITM ? "bg-emerald-500/[0.04]" : ""}`}>
         {modelMode === "theoretical" && callTheoretical ? (
-          <span className="text-foreground font-mono">₹{callTheoretical.thetaDaily}</span>
+          <span className="text-foreground font-mono">{callTheoretical.thetaDaily}</span>
         ) : call?.hasLiveData && call.openInterest != null ? (
           bigNum(call.openInterest)
         ) : (
@@ -716,7 +730,7 @@ const MatrixRow = memo(function MatrixRow({
         isCallTarget ? "bg-[var(--gold)]/15 text-foreground ring-1 ring-inset ring-[var(--gold)]/50" : callITM ? "bg-emerald-500/[0.06] text-emerald-950 dark:text-emerald-100" : "text-foreground"
       }`} style={{ borderColor: "var(--line)" }}>
         {modelMode === "theoretical" && callTheoretical ? (
-          <span className="text-blue-600 dark:text-blue-400 font-bold">₹{callTheoretical.theoreticalPrice}</span>
+          <span className="text-blue-600 dark:text-blue-400 font-bold">{callTheoretical.theoreticalPrice}</span>
         ) : call?.hasLiveData && call.premium != null ? (
           fmt(call.premium)
         ) : (
@@ -753,7 +767,7 @@ const MatrixRow = memo(function MatrixRow({
         isPutTarget ? "bg-[var(--gold)]/15 text-foreground ring-1 ring-inset ring-[var(--gold)]/50" : putITM ? "bg-rose-500/[0.06] text-rose-950 dark:text-rose-100" : "text-foreground"
       }`} style={{ borderColor: "var(--line)" }}>
         {modelMode === "theoretical" && putTheoretical ? (
-          <span className="text-blue-600 dark:text-blue-400 font-bold">₹{putTheoretical.theoreticalPrice}</span>
+          <span className="text-blue-600 dark:text-blue-400 font-bold">{putTheoretical.theoreticalPrice}</span>
         ) : put?.hasLiveData && put.premium != null ? (
           fmt(put.premium)
         ) : (
@@ -777,7 +791,7 @@ const MatrixRow = memo(function MatrixRow({
       {/* Put Metric 3 (Theta in theoretical mode, OI in exchange mode) */}
       <td className={`px-3 py-2.5 font-mono text-xs text-left tabular-nums text-muted-foreground whitespace-nowrap ${putITM ? "bg-rose-500/[0.04]" : ""}`}>
         {modelMode === "theoretical" && putTheoretical ? (
-          <span className="text-foreground font-mono">₹{putTheoretical.thetaDaily}</span>
+          <span className="text-foreground font-mono">{putTheoretical.thetaDaily}</span>
         ) : put?.hasLiveData && put.openInterest != null ? (
           bigNum(put.openInterest)
         ) : (
@@ -885,7 +899,7 @@ const OptionRow = memo(function OptionRow({
         ) : contract.hasLiveData ? (
           <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Live Feed
+            Provider snapshot
           </span>
         ) : (
           <span className="text-muted-foreground/70 font-mono text-[10px]">Free Mode (Offline)</span>
@@ -895,7 +909,7 @@ const OptionRow = memo(function OptionRow({
       {/* LTP (PREMIUM) / THEORETICAL FAIR VALUE */}
       <td className="px-5 py-3.5 font-mono text-xs font-semibold tabular-nums text-foreground whitespace-nowrap">
         {modelMode === "theoretical" && theoretical ? (
-          <span className="text-blue-600 dark:text-blue-400 font-bold">₹{theoretical.theoreticalPrice}</span>
+          <span className="text-blue-600 dark:text-blue-400 font-bold">{theoretical.theoreticalPrice}</span>
         ) : contract.hasLiveData && contract.premium != null ? (
           fmt(contract.premium)
         ) : (
@@ -941,7 +955,7 @@ const OptionRow = memo(function OptionRow({
       {/* THETA */}
       <td className="px-5 py-3.5 font-mono text-xs tabular-nums text-muted-foreground hidden lg:table-cell whitespace-nowrap">
         {modelMode === "theoretical" && theoretical ? (
-          <span className="text-foreground">₹{theoretical.thetaDaily}</span>
+          <span className="text-foreground">{theoretical.thetaDaily}</span>
         ) : contract.hasLiveData && contract.theta != null ? (
           fmt(contract.theta, 2)
         ) : (

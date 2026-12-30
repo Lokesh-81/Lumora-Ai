@@ -84,7 +84,14 @@ export class YahooFinanceOptionsProvider implements OptionsProvider {
 
     try {
       const auth = await getYfCrumb()
-      const crumbQs = auth?.crumb ? `?crumb=${encodeURIComponent(auth.crumb)}` : ""
+      const query = new URLSearchParams()
+      if(auth?.crumb)query.set("crumb",auth.crumb)
+      if(request.expiry){
+        const date=new Date(request.expiry+"T00:00:00Z")
+        if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==request.expiry)return null
+        query.set("date",String(date.getTime()/1000))
+      }
+      const crumbQs = query.size ? "?"+query.toString() : ""
 
       const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
       const url = `https://query1.finance.yahoo.com/v7/finance/options/${encodeURIComponent(targetSymbol)}${crumbQs}`
@@ -105,10 +112,12 @@ export class YahooFinanceOptionsProvider implements OptionsProvider {
         return d.toISOString().slice(0, 10)
       }) ?? []
 
-      const expiry = request.expiry ?? expirations[0] ?? ""
-
       const options = opt.options?.[0]
-      if (!options) return null
+      if (!options || !Number.isFinite(options.expirationDate)) return null
+      const expiry = new Date(options.expirationDate * 1000).toISOString().slice(0,10)
+      if (request.expiry && request.expiry !== expiry) return null
+      if (!expirations.includes(expiry)) expirations.push(expiry)
+      expirations.sort()
 
       const calls: OptionContract[] = (options.calls ?? []).map((c: any) => ({
         strike: Number(c.strike ?? 0),
@@ -153,11 +162,12 @@ export class YahooFinanceOptionsProvider implements OptionsProvider {
 
       const totalCallOI = calls.reduce((s, c) => s + (c.openInterest ?? 0), 0)
       const totalPutOI = puts.reduce((s, p) => s + (p.openInterest ?? 0), 0)
-      const pcr = totalPutOI > 0 && totalCallOI > 0 ? totalPutOI / totalCallOI : null
+      const completeOI = calls.length > 0 && puts.length > 0 && allContracts.every(c => c.openInterest != null && Number.isFinite(c.openInterest))
+      const pcr = completeOI && totalCallOI > 0 ? totalPutOI / totalCallOI : null
 
       let maxPain: number | null = null
       let minPain = Infinity
-      for (const c of calls) {
+      for (const c of completeOI ? calls : []) {
         let pain = 0
         const strike = c.strike
         for (const cc of calls) pain += Math.max(0, strike - cc.strike) * (cc.openInterest ?? 0)
@@ -182,11 +192,12 @@ export class YahooFinanceOptionsProvider implements OptionsProvider {
         maxPain,
         provider: this.name,
         isLiveData: true,
+        timestamp: Date.now(),
         segment: "US_OPTIONS",
         notice: {
           type: "LIVE_CONFIRMED",
-          title: "Live US Options Feed Active",
-          message: "Real-time option contract prices, volume, and open interest provided by Yahoo Finance.",
+          title: "US option quotes received",
+          message: "Yahoo Finance provider snapshot; quotes may be delayed. Missing fields are not estimated.",
         },
       }
     } catch {

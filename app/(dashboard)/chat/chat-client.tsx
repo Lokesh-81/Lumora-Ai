@@ -177,6 +177,8 @@ export function ChatClient() {
   useEffect(() => {
     const c = searchParams.get("c")
     const s = searchParams.get("symbol")
+    const research = searchParams.get("research")
+    if(research && !c) setInput(research.slice(0,1000))
     if (c) setActiveId(Number(c))
     if (s) {
       setSymbol(s)

@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowRight, CheckCircle2, Compass, Cpu, Database, Eye, Globe2, Shield, Sparkles } from "lucide-react"
+import { ArrowRight, CheckCircle2, Compass, Cpu, Database, Eye, Globe2, Shield, FileText } from "lucide-react"
 import { LumoraMark } from "@/components/lumora-mark"
 import { Navbar } from "@/components/navbar"
 
@@ -131,7 +131,7 @@ export default function AboutPage() {
 
               <div className="glass-card rounded-xl border p-5 space-y-2.5" style={{ borderColor: "var(--line)" }}>
                 <div className="flex items-center gap-2 text-foreground font-semibold text-base">
-                  <Sparkles className="h-4 w-4 text-[var(--gold)]" />
+                  <FileText className="h-4 w-4 text-[var(--gold)]" />
                   <h3>3. AI Synthesis</h3>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">

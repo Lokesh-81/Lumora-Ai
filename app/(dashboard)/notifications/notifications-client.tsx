@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "motion/react"
 import Link from "next/link"
-import { Bell, TrendingUp, Brain, Wallet, Check, CheckCheck, Trash2, Loader2, Plus, Sparkles, SlidersHorizontal, ShieldCheck, Mail } from "lucide-react"
+import { Bell, TrendingUp, Brain, Wallet, Check, CheckCheck, Trash2, Loader2, Plus, FileText, SlidersHorizontal, ShieldCheck, Mail } from "lucide-react"
 import { markNotificationRead, markAllNotificationsRead, deleteNotification, triggerStockDigestForCurrentUser } from "@/app/actions/notifications"
 import { updateProfile } from "@/app/actions/profile"
 import { useRouter } from "next/navigation"
@@ -18,7 +18,7 @@ const ICONS: Record<string, React.ElementType> = {
   stock_digest: Brain,
   stock: TrendingUp,
   alert: TrendingUp,
-  whats_new: Sparkles,
+  whats_new: FileText,
   inactive_nudge: Bell,
 }
 
@@ -165,7 +165,7 @@ export function NotificationsClient({
             {generatingDigest ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" />
+              <FileText className="h-3.5 w-3.5" />
             )}
             3-Day Stock Digest
           </button>

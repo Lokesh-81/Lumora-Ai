@@ -9,7 +9,7 @@ import {
   LineChart,
   PieChart,
   ShieldCheck,
-  Sparkles,
+  FileText,
   TrendingUp,
   Zap,
 } from "lucide-react"
@@ -170,7 +170,7 @@ export default function AIStockAnalyzerPage() {
 
               <div className="glass-card rounded-xl border p-5 space-y-2.5" style={{ borderColor: "var(--line)" }}>
                 <div className="flex items-center gap-2 text-foreground font-semibold">
-                  <Sparkles className="h-4 w-4 text-[var(--gold)]" />
+                  <FileText className="h-4 w-4 text-[var(--gold)]" />
                   <h3>AI Qualitative Synthesis</h3>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">

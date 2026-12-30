@@ -59,54 +59,38 @@ export const FULL_MONTH_NAMES: Record<string, string> = {
 }
 
 /**
- * Dynamically computes valid active monthly and near-term expiries for Indian derivatives.
- * NSE index/equity options expire on the last Thursday of the month.
- * BSE index options expire on the last Friday of the month.
+ * Estimated near-term expiry calendar (exchange holiday adjustments are NOT included).
+ * NSE Tuesday / BSE Thursday after September 2025. Provider-listed dates take precedence.
  */
-export function getValidExpiries(underlyingSymbol = "^NSEI"): ExpiryOption[] {
-  const now = new Date()
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
-  const expiries: ExpiryOption[] = []
-
-  const isBse =
-    underlyingSymbol.startsWith("^BSE") ||
-    underlyingSymbol.includes("BSESN") ||
-    underlyingSymbol.includes("BSEBANK") ||
-    underlyingSymbol.includes("SENSEX") ||
-    underlyingSymbol.includes("BANKEX") ||
-    underlyingSymbol.endsWith(".BO")
-
-  const targetDayOfWeek = isBse ? 5 : 4 // 5 = Friday (BSE), 4 = Thursday (NSE)
-
-  let count = 0
-  for (let mOffset = 0; count < 6 && mOffset < 12; mOffset++) {
-    const targetDate = new Date(now.getFullYear(), now.getMonth() + mOffset + 1, 0) // last day of month
-    while (targetDate.getDay() !== targetDayOfWeek) {
-      targetDate.setDate(targetDate.getDate() - 1)
-    }
-
-    const day = String(targetDate.getDate()).padStart(2, "0")
-    const dateStr = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, "0")}-${day}`
-
-    // Skip if this expiry date has already passed relative to today
-    if (dateStr < todayStr) {
-      continue
-    }
-
-    const monthCode = MONTH_NAMES[targetDate.getMonth()]
-    const year = targetDate.getFullYear()
-    const isCurrent = count === 0
-
-    expiries.push({
-      code: monthCode,
-      label: `${day} ${monthCode} ${year} (${isCurrent ? "Current Monthly" : "Monthly"})`,
-      date: dateStr,
-      isCurrent,
-    })
-    count++
+export function getValidExpiries(underlyingSymbol = "^NSEI", now = new Date()): ExpiryOption[] {
+  const todayStr = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(now)
+  const today = new Date(todayStr+"T00:00:00Z")
+  const isBse = /^\^BSE|SENSEX|BANKEX|\.BO$/i.test(underlyingSymbol)
+  const dayOfWeek = isBse ? 4 : 2
+  const monthly: ExpiryOption[] = []
+  const format = (d:Date,kind:string):ExpiryOption => ({
+    code: MONTH_NAMES[d.getUTCMonth()],
+    label: `${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()} (${kind})`,
+    date: d.toISOString().slice(0,10),isCurrent:false
+  })
+  for(let offset=0;monthly.length<3&&offset<12;offset++){
+    const d=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+offset+1,0))
+    while(d.getUTCDay()!==dayOfWeek)d.setUTCDate(d.getUTCDate()-1)
+    if(d>=today)monthly.push(format(d,"Monthly"))
   }
-
-  return expiries
+  const weekly:ExpiryOption[]=[]
+  if(["^NSEI","^BSESN","NIFTY","NIFTY 50","SENSEX"].includes(underlyingSymbol.toUpperCase())){
+    const d=new Date(today)
+    while(d.getUTCDay()!==dayOfWeek)d.setUTCDate(d.getUTCDate()+1)
+    while(weekly.length<4){
+      const e=format(d,"Weekly")
+      if(!monthly.some(m=>m.date===e.date))weekly.push(e)
+      d.setUTCDate(d.getUTCDate()+7)
+    }
+  }
+  const all=[...weekly,...monthly].sort((a,b)=>a.date.localeCompare(b.date))
+  if(all[0])all[0].isCurrent=true
+  return all
 }
 
 export function getCurrentExpiryCode(underlyingSymbol = "^NSEI"): string {

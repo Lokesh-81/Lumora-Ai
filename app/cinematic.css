@@ -93,7 +93,7 @@ h1,h2,h3{letter-spacing:-.035em}
 .cin-marquee.paused{overflow-x:auto}.cin-ticker>button{width:29px;height:26px;border:1px solid var(--line);border-radius:5px;margin:0 14px;font-size:12px;cursor:pointer}
 @keyframes cin-tape{to{transform:translateX(-50%)}}
 .cin-home{font-family:var(--font-sans)}.cin-heading{font:700 clamp(40px,5.7vw,83px)/1.04 var(--font-heading);letter-spacing:-.05em}
-.cin-word-mask{display:inline-block;overflow:hidden;padding:0 .04em .11em;margin:0 -.04em -.11em;vertical-align:bottom}.cin-word-mask>span{display:inline-block;transform-origin:bottom center}
+.cin-word-mask{display:inline-block;overflow:hidden;padding:0 .04em .20em;margin:0 -.04em -.20em;vertical-align:bottom}.cin-word-mask>span{display:inline-block;transform-origin:bottom center}
 .cin-home p{font-size:16px;line-height:1.65;color:var(--text-tertiary)}
 .cin-journey-intro{padding:96px 5% 37px;max-width:1600px;margin:auto;display:flex;justify-content:space-between;align-items:end;gap:25px}
 .cin-journey-intro p{max-width:650px;margin-top:16px}.cin-journey-intro>span{font-size:12px;color:var(--text-tertiary);white-space:nowrap}
@@ -328,3 +328,8 @@ h1,h2,h3{letter-spacing:-.04em}
 @media(prefers-color-scheme:dark){
  .lumora-global-error{color-scheme:dark;--bg:#080808;--text-primary:#fdfcf9;--text-secondary:#d0d0d0;--text-tertiary:#adadad;--text-inverse:#080808;--gold:#fdfcf9;--line:#303030;--line-strong:#505050}
 }
+
+/* The heading itself is observed; the masked words are visible without JavaScript. */
+#how,#workspace{scroll-margin-top:108px}
+@keyframes cin-readable-reveal{from{transform:translateY(100%) rotateX(-20deg);opacity:.3}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:no-preference){.cin-heading[data-revealed="true"] .cin-word-mask>span{animation:cin-readable-reveal .64s cubic-bezier(.16,1,.3,1) both}}

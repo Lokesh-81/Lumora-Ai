@@ -47,7 +47,7 @@ const pageFaqSchema = {
       name: "How does Lumora AI discover Indian option contracts like NIFTY 24150 CE?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Lumora AI utilizes a multi-token canonical derivative resolver that parses underlying index roots (e.g. NIFTY, BANKNIFTY, SENSEX), target expiry calendars (monthly last Thursday/Friday), numeric strike levels, and contract rights (Call/CE or Put/PE) into canonical exchange instruments anchored directly to live spot price feeds.",
+        text: "Lumora AI utilizes a multi-token canonical derivative resolver that parses underlying index roots (e.g. NIFTY, BANKNIFTY, SENSEX), target expiry calendars (NSE Tuesday / BSE Thursday schedules, subject to holiday adjustments), numeric strike levels, and contract rights (Call/CE or Put/PE) into indicative or provider-confirmed contracts, depending on feed availability.",
       },
     },
   ],
@@ -106,17 +106,12 @@ export default function OptionsAnalysisPage() {
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
-                href="/markets?symbol=AAPL"
+                href="/options-analysis/terminal"
                 className="btn btn--primary rounded-xl px-5 py-2.5 text-sm font-semibold flex items-center gap-2"
               >
-                Inspect AAPL Options <ArrowRight className="h-4 w-4" />
+                Open options terminal <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link
-                href="/markets?symbol=%5ENSEI"
-                className="btn rounded-xl border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-alt)] px-5 py-2.5 text-sm font-semibold text-foreground flex items-center gap-2"
-              >
-                Inspect NIFTY 50 Chain <ArrowRight className="h-4 w-4" />
-              </Link>
+
             </div>
           </section>
           <ProductPreview kind="options" title="Options intelligence" />
@@ -237,11 +232,11 @@ export default function OptionsAnalysisPage() {
             <ul className="space-y-2 text-xs sm:text-sm text-muted-foreground">
               <li className="flex items-start gap-2">
                 <span className="text-[var(--gold)] font-bold">&bull;</span>
-                <span><strong>US Listed Options (NYSE/NASDAQ):</strong> Powered by live exchange feeds providing bid/ask premiums, implied volatility, and volume indicators.</span>
+                <span><strong>US Listed Options (NYSE/NASDAQ):</strong> Provider snapshots may be delayed and contain bid/ask prices, implied volatility and volume when available.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-[var(--gold)] font-bold">&bull;</span>
-                <span><strong>Indian Derivatives (NSE NFO / BSE BFO):</strong> Dynamically resolved based on official exchange strike intervals and active calendar expiries, grounded strictly in live underlying spot quotes. Real-time derivative quote streaming requires direct broker API connectivity.</span>
+                <span><strong>Indian Derivatives (NSE NFO / BSE BFO):</strong> Provider-listed contracts and quote snapshots require a connected market-data provider. Otherwise, the calendar and strike structure are estimates and unavailable exchange values remain blank.</span>
               </li>
             </ul>
           </section>
@@ -267,7 +262,7 @@ export default function OptionsAnalysisPage() {
                   How does Lumora handle contract discovery for search queries like &quot;NIFTY 24150 CE&quot;?
                 </h3>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  Our canonical resolver decomposes the search query into its underlying asset (`NIFTY 50`), target expiry (`Current Monthly Thursday`), strike price (`24150`), and contract type (`CE - Call Option`), seamlessly mapping it to the active option chain matrix.
+                  Our canonical resolver decomposes the search query into its underlying asset (`NIFTY 50`), target expiry (`Selected expiry`), strike price (`24150`), and contract type (`CE - Call Option`), seamlessly mapping it to the active option chain matrix.
                 </p>
               </div>
             </div>

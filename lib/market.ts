@@ -740,10 +740,10 @@ const CURATED_SEARCH: SearchResult[] = [
   { symbol: "SUNPHARMA.NS", name: "Sun Pharma", exchange: "NSE", type: "EQUITY" },
   { symbol: "TITAN.NS", name: "Titan Company", exchange: "NSE", type: "EQUITY" },
   { symbol: "M&M.NS", name: "Mahindra & Mahindra", exchange: "NSE", type: "EQUITY" },
-  { symbol: "TATAMOTORS.NS", name: "Tata Motors", exchange: "NSE", type: "EQUITY" },
+  { symbol: "TMPV.NS", name: "Tata Motors Passenger Vehicles", exchange: "NSE", type: "EQUITY" },
   { symbol: "TATASTEEL.NS", name: "Tata Steel", exchange: "NSE", type: "EQUITY" },
   { symbol: "ADANIENT.NS", name: "Adani Enterprises", exchange: "NSE", type: "EQUITY" },
-  { symbol: "ZOMATO.NS", name: "Zomato", exchange: "NSE", type: "EQUITY" },
+  { symbol: "ETERNAL.NS", name: "Eternal (Zomato)", exchange: "NSE", type: "EQUITY" },
   { symbol: "HAL.NS", name: "Hindustan Aeronautics", exchange: "NSE", type: "EQUITY" },
   { symbol: "BEL.NS", name: "Bharat Electronics", exchange: "NSE", type: "EQUITY" },
   // US Equities
@@ -774,11 +774,16 @@ const CURATED_SEARCH: SearchResult[] = [
 ]
 
 // The landing ticker covers the local catalog without requesting thousands of remote instruments.
-export function getHomeTickerSymbols(): string[] {
-  return [...new Set(["AAPL", "MSFT", "NVDA", "TSLA", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "GOOGL", "AMZN", "META",
-    ...CURATED_SEARCH.filter(s => ["EQUITY", "INDEX", "ETF"].includes(s.type)).map(s => s.symbol),
-    ...STOCK_MASTER.map(s => s.symbol), ...INDEX_MASTER.map(s => s.symbol)])]
+export function getHomeTickerInstruments(): {symbol:string;label:string;type:string}[] {
+  const catalog = new Map<string,{symbol:string;label:string;type:string}>()
+  for (const s of [...STOCK_MASTER.map(s=>({...s,type:"EQUITY"})), ...INDEX_MASTER.map(s=>({...s,type:"INDEX"})), ...CURATED_SEARCH.filter(s=>["EQUITY","INDEX","ETF"].includes(s.type))]) {
+    if (["TATAMOTORS.NS","ZOMATO.NS"].includes(s.symbol)) continue
+    catalog.set(s.symbol,{symbol:s.symbol,label:s.type==="INDEX"?displayName(s.symbol,s.name):displaySymbol(s.symbol),type:s.type})
+  }
+  const order = [...new Set(["AAPL","MSFT","NVDA","TSLA","RELIANCE.NS","TCS.NS","HDFCBANK.NS","GOOGL","AMZN","META",...CURATED_SEARCH.map(s=>s.symbol),...catalog.keys()])]
+  return order.flatMap(symbol=>catalog.has(symbol)?[catalog.get(symbol)!]:[])
 }
+export function getHomeTickerSymbols(): string[] { return getHomeTickerInstruments().map(s=>s.symbol) }
 
 export async function searchSymbols(query: string): Promise<SearchResult[]> {
   const q = query.trim()

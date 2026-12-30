@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Fragment, useEffect, useRef, useState } from "react"
-import { motion, useReducedMotion } from "motion/react"
+import { motion } from "motion/react"
 import { StartFreeButton } from "@/components/start-free-button"
 import { LumoraMark } from "@/components/lumora-mark"
 
@@ -59,7 +59,7 @@ function studio(THREE:ThreeRuntime,host:HTMLElement) {
 const chapters=[
   {id:"markets",label:"Markets",title:"Find the instrument.",desc:"Search global or Indian equities, read charts and inspect technical indicators before researching.",href:"/markets",cta:"Open markets"},
   {id:"analysis",label:"AI analysis",title:"Understand the move.",desc:"Move from a chart to a structured research question. Examine fundamentals, context and risk in the AI workspace.",href:"/chat",cta:"Open AI research"},
-  {id:"options",label:"Options AI",title:"Study the contract.",desc:"Explore strike ladders, expiries, open interest and volatility. Distinguish market quotes from theoretical estimates.",href:"/options-analysis",cta:"Explore options"},
+  {id:"options",label:"Options AI",title:"Study the contract.",desc:"Explore strike ladders, expiries, open interest and volatility. Distinguish market quotes from theoretical estimates.",href:"/options-analysis/terminal",cta:"Explore options"},
 ]
 function Screenshot({id}:{id:string}) {
   return <><img className="cin-shot cin-shot-light" src={`/lumora/${id}.webp`} width={1348} height={926} alt={`Illustrative ${id} workspace in ivory theme`} loading="lazy" decoding="async" draggable={false}/><img className="cin-shot cin-shot-dark" src={`/lumora/${id}-dark.webp`} width={1348} height={926} alt={`Illustrative ${id} workspace in dark theme`} loading="lazy" decoding="async" draggable={false}/></>
@@ -68,8 +68,17 @@ function PlaneScreen({id}:{id:string}) {
   return <><div className="cin-window"><span><i/><i/><i/></span><b>lumoraai.in / {id}</b><small>Interface preview</small></div><Screenshot id={id}/></>
 }
 function RevealHeading({children}:{children:string}) {
-  const reduce=useReducedMotion()
-  return <h2 className="cin-heading">{children.split(" ").map((word,i)=><Fragment key={i}><span className="cin-word-mask"><motion.span initial={reduce?false:{y:"110%",rotateX:-30,opacity:.2}} whileInView={{y:0,rotateX:0,opacity:1}} viewport={{once:false,amount:.35}} transition={{duration:.68,delay:i*.045,ease:[.16,1,.3,1]}}>{word}</motion.span></span>{" "}</Fragment>)}</h2>
+  const heading=useRef<HTMLHeadingElement>(null)
+  useEffect(()=>{
+    const node=heading.current
+    if(!node||!window.IntersectionObserver||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting){node.dataset.revealed="true";observer.disconnect()}
+    },{threshold:.15})
+    observer.observe(node)
+    return()=>observer.disconnect()
+  },[])
+  return <h2 ref={heading} className="cin-heading">{children.split(" ").map((word,i)=><Fragment key={i}><span className="cin-word-mask"><span style={{animationDelay:i*45+"ms"}}>{word}</span></span>{" "}</Fragment>)}</h2>
 }
 
 export function CinematicHero() {
@@ -157,13 +166,32 @@ const workflow=[
 const platforms=[
   ["Multi-exchange data","Search instruments across supported exchanges.","/markets"],
   ["AI-powered analysis","Research company fundamentals, technicals and context.","/ai-stock-analysis"],
-  ["Options intelligence","Explore strikes, premiums, expiry and open interest.","/options-analysis"],
+  ["Options intelligence","Explore strikes, premiums, expiry and open interest.","/options-analysis/terminal"],
   ["Portfolio oversight","Track holdings, compare positions and watchlists.","/portfolio"],
   ["Indian equities","Explore NSE, BSE and Indian market coverage.","/indian-stock-market-ai"],
   ["Trade planning","Evaluate hypothetical capital and risk/reward scenarios.","/trade-planner"]
 ]
 const exchanges=[["NYSE","USA"],["NASDAQ","USA"],["NSE","India"],["BSE","India"],["LSE","UK"],["TSE","Japan"],["HKEX","Hong Kong"],["ASX","Australia"],["SSE","China"],["TSX","Canada"],["Euronext","EU"],["FSE","Germany"]]
 export function CinematicHome(){
+  // A document navigation to /#how can occur before the landing page has settled.
+  // Resolve the initial fragment again after fonts/layout are ready.
+  useEffect(()=>{
+    const hash=window.location.hash
+    if(hash!=="#how"&&hash!=="#workspace")return
+    let active=true
+    let timer:ReturnType<typeof setTimeout>|undefined
+    const cancel=()=>{active=false;if(timer)clearTimeout(timer)}
+    window.addEventListener("wheel",cancel,{once:true,passive:true})
+    window.addEventListener("touchstart",cancel,{once:true,passive:true})
+    window.addEventListener("keydown",cancel,{once:true})
+    document.fonts.ready.then(()=>{
+      if(!active)return
+      timer=setTimeout(()=>{
+        if(active&&window.location.hash===hash){const node=document.getElementById(hash.slice(1));if(node)window.scrollTo({top:window.scrollY+node.getBoundingClientRect().top-108,behavior:"instant"})}
+      },1200)
+    })
+    return()=>{cancel();window.removeEventListener("wheel",cancel);window.removeEventListener("touchstart",cancel);window.removeEventListener("keydown",cancel)}
+  },[])
   return <div className="cin-home"><ProductJourney/>
     <section className="cin-split" id="how"><div className="cin-section-intro"><RevealHeading>From ticker to insight.</RevealHeading><p>Three steps to clarity. No terminal experience needed.</p></div><div className="cin-rows">{workflow.map((w,i)=><motion.article key={w.title} className="cin-step" initial={{opacity:.15,y:35}} whileInView={{opacity:1,y:0}} viewport={{amount:.3}} transition={{duration:.55}}><span>0{i+1}</span><div><h3>{w.title}</h3><p>{w.desc}</p><Link href={w.href}>{w.cta} ↗</Link></div></motion.article>)}</div></section>
     <section className="cin-split cin-alt" id="offerings"><div className="cin-section-intro"><RevealHeading>Built for the modern desk.</RevealHeading><p>Choose what you need to investigate, then open the appropriate part of the Lumora platform.</p></div><div className="cin-rows">{platforms.map(([name,desc,href])=><Link href={href} key={href} className="cin-platform"><div><h3>{name}</h3><p>{desc}</p></div><span className="cin-btn">Open ↗</span></Link>)}</div></section>
@@ -172,7 +200,7 @@ export function CinematicHome(){
     <section className="cin-cta"><div><RevealHeading>Free while we build in the open.</RevealHeading><p>Explore the research tools and market terminal.</p></div><StartFreeButton className="cin-btn cin-primary">Get started free</StartFreeButton></section>
   </div>
 }
-const terminalLinks=[["Markets Terminal","/markets"],["AI Stock Analysis","/ai-stock-analysis"],["AI Stock Analyzer","/ai-stock-analyzer"],["AI Stock Research","/ai-stock-research"],["Options Intelligence","/options-analysis"],["Indian Equities","/indian-stock-market-ai"],["NIFTY 50 AI Analysis","/nifty-50-ai-analysis"]]
+const terminalLinks=[["Markets Terminal","/markets"],["AI Stock Analysis","/ai-stock-analysis"],["AI Stock Analyzer","/ai-stock-analyzer"],["AI Stock Research","/ai-stock-research"],["Options Terminal","/options-analysis/terminal"],["Options Guide","/options-analysis"],["Indian Equities","/indian-stock-market-ai"],["NIFTY 50 AI Analysis","/nifty-50-ai-analysis"]]
 export function CinematicFooter(){
   const stage=useRef<HTMLDivElement>(null),word=useRef<HTMLDivElement>(null)
   useEffect(()=>{
@@ -186,7 +214,7 @@ export function CinematicFooter(){
   return <footer className="cin-footer"><div className="cin-footer-top">
     <div><LumoraMark showText/><h2>Ready to see clearly?</h2><p>Global market research, quantitative insights and AI explanations.</p><Link href="/markets" className="cin-btn">Open workspace</Link><a className="cin-contact" href="mailto:lumora.verify@gmail.com">lumora.verify@gmail.com</a></div>
     <div><h3>Terminal &amp; research</h3>{terminalLinks.map(([name,href])=><Link href={href} key={href}>{name}</Link>)}</div>
-    <div><h3>Knowledge &amp; support</h3><Link href="/#how">How to use</Link><Link href="/about">About &amp; Methodology</Link><Link href="/faq">FAQ</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></div>
+    <div><h3>Knowledge &amp; support</h3><a href="/#how">How to use</a><Link href="/about">About &amp; Methodology</Link><Link href="/faq">FAQ</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></div>
     <div><h3>Compliance &amp; risk</h3><p>For research and education only. Lumora is not a registered investment advisor. Market data can be delayed; trading involves risk of loss.</p></div>
   </div><div className="cin-footer-meta"><span>© {new Date().getFullYear()} Lumora AI</span><button onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}>Back to top ↑</button></div>
   <div ref={stage} className="cin-signature-stage"><div ref={word} className="cin-signature" aria-label="LUMORA-AI">{"LUMORA-AI".split("").map((char,i)=><span key={i} aria-hidden="true" onPointerEnter={e=>e.currentTarget.style.setProperty("--lift","-11px")} onPointerLeave={e=>e.currentTarget.style.setProperty("--lift","0px")}>{char}</span>)}</div></div></footer>

@@ -5,7 +5,7 @@ import { motion } from "motion/react"
 import {
   TrendingUp, TrendingDown, Wallet, BarChart3, ArrowUpRight, ArrowDownRight,
   Plus, Bell, LineChart, ArrowRight, Star, Activity, Search,
-  Eye, Layers, Sparkles, MessageSquare, Newspaper, Compass, Zap,
+  Eye, Layers, FileText, MessageSquare, Newspaper, Compass, Zap,
 } from "lucide-react"
 import { Counter } from "@/components/reveal"
 import type { PortfolioSummary, WatchlistView } from "@/lib/portfolio"
@@ -217,7 +217,7 @@ function ActivityPanel({ notifications }: { notifications: NotifView[] }) {
 
 function QuickActionsPanel() {
   const actions = [
-    { label: "AI Analysis", desc: "Run instant AI evaluation", icon: Sparkles, href: "/markets", highlight: true },
+    { label: "AI Analysis", desc: "Run instant AI evaluation", icon: FileText, href: "/markets", highlight: true },
     { label: "Ask Lumora AI", desc: "Chat with financial assistant", icon: MessageSquare, href: "/chat" },
     { label: "Portfolio Planner", desc: "Manage holdings & allocation", icon: Wallet, href: "/portfolio" },
     { label: "Watchlist Desk", desc: "Track equity price movements", icon: Eye, href: "/watchlist" },

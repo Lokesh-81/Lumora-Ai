@@ -10,7 +10,6 @@ import {
   Layers,
   Search,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   Zap,
 } from "lucide-react"

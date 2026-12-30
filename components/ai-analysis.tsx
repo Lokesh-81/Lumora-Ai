@@ -384,7 +384,7 @@ export function AiAnalysis({
                 onClick={() => setHorizon(h.id)}
                 className={`rounded-full px-3 py-1 text-xs font-semibold transition-all duration-300 ${
                   horizon === h.id
-                    ? "bg-[var(--gold)] text-white shadow-sm ring-1 ring-blue-400/50"
+                    ? "bg-[var(--gold)] text-text-inverse shadow-sm ring-1 ring-[var(--line-strong)]"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -397,7 +397,7 @@ export function AiAnalysis({
             whileTap={{ scale: loading ? 1 : 0.97 }}
             onClick={run}
             disabled={loading}
-            className="group relative flex items-center gap-1.5 overflow-hidden rounded-full bg-[var(--gold)] px-5 py-2 text-xs font-semibold text-white shadow-md shadow-blue-500/25 border border-blue-400/30 transition-all duration-300 hover:brightness-105 hover:shadow-lg hover:shadow-blue-500/30 disabled:cursor-not-allowed disabled:opacity-60"
+            className="group relative flex items-center gap-1.5 overflow-hidden rounded-full bg-[var(--gold)] px-5 py-2 text-xs font-semibold text-text-inverse shadow-md border border-[var(--gold)] transition-all duration-300 hover:brightness-105 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span className="absolute inset-0 -translate-x-full bg-white/20 transition-transform duration-700 group-hover:translate-x-full" />
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <TrendingUp className="h-3.5 w-3.5" />}

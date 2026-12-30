@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Match the explicit Lumora theme toggle, not the operating system theme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Tailwind v4 theme tokens mapped to runtime CSS variables so colors respond to light/dark/system */
 @theme {
   --color-bg: var(--bg);
@@ -13,6 +16,7 @@
   --color-text-secondary: var(--text-secondary);
   --color-text-tertiary: var(--text-tertiary);
   --color-muted-foreground: var(--text-tertiary);
+  --color-text-inverse: var(--text-inverse);
   --color-border: var(--line);
   --color-border-strong: var(--line-strong);
 
@@ -246,7 +250,7 @@ body {
 .lm-btn:active { transform: translateY(0); }
 .lm-btn-gold {
   background: linear-gradient(180deg, var(--gold-light), var(--gold));
-  border-color: var(--gold-dark); color: #1a1206; font-weight: 600; box-shadow: var(--shadow-glow);
+  border-color: var(--gold-dark); color: var(--text-inverse); font-weight: 600; box-shadow: var(--shadow-glow);
 }
 .lm-btn-gold:hover { box-shadow: var(--shadow-glow), var(--shadow-lg); border-color: var(--gold-dark); }
 .lm-btn-ghost { background: transparent; border-color: var(--line); }
@@ -305,9 +309,9 @@ body {
 
 /* ---- GOLD ACCENTS ---- */
 .gold-text {
-  background: linear-gradient(135deg, var(--gold-light), var(--gold) 55%, var(--gold-dark));
+  background: none;
   -webkit-background-clip: text; background-clip: text;
-  -webkit-text-fill-color: transparent; color: transparent;
+  -webkit-text-fill-color: currentColor; color: var(--gold);
 }
 .hairline-gold { border-top: 1px solid var(--gold-line); }
 .ring-gold { box-shadow: 0 0 0 1px var(--gold-line); }
@@ -563,7 +567,7 @@ body {
 .dot-gold { width: 6px; height: 6px; border-radius: 9999px; background: var(--gold); }
 
 /* ---- CHAT LEGACY ALIASES ---- */
-.lm-btn--gold { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 12px; padding: 0.6rem 1.1rem; font-size: 0.84rem; font-weight: 600; background: linear-gradient(180deg, var(--gold-light), var(--gold)); border: 1px solid var(--gold-dark); color: #1a1206; box-shadow: var(--shadow-glow); }
+.lm-btn--gold { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 12px; padding: 0.6rem 1.1rem; font-size: 0.84rem; font-weight: 600; background: linear-gradient(180deg, var(--gold-light), var(--gold)); border: 1px solid var(--gold-dark); color: var(--text-inverse); box-shadow: var(--shadow-glow); }
 .glass-strong { background: var(--bg-elevated); border: 1px solid var(--line); }
 .glass-dialog { background: var(--bg-elevated); border: 1px solid var(--line-strong); }
 .glass-bg { background: var(--surface-alt); }
@@ -608,7 +612,7 @@ body {
   transition: transform 0.25s var(--ease-out), box-shadow 0.25s, border-color 0.25s;
 }
 .glass-btn:hover { transform: translateY(-1px); border-color: var(--gold-line); box-shadow: var(--shadow-md); }
-.glass-btn-primary { background: linear-gradient(180deg, var(--gold-light), var(--gold)); border-color: var(--gold-dark); color: #1a1206; font-weight: 600; box-shadow: var(--shadow-glow); }
+.glass-btn-primary { background: linear-gradient(180deg, var(--gold-light), var(--gold)); border-color: var(--gold-dark); color: var(--text-inverse); font-weight: 600; box-shadow: var(--shadow-glow); }
 .glass-btn-ghost { background: transparent; }
 .glass-btn-soft { background: var(--gold-glow); color: var(--gold); border-color: var(--gold-line); }
 
@@ -623,7 +627,7 @@ body {
   transition: transform 0.25s var(--ease-out), box-shadow 0.25s, border-color 0.25s;
 }
 .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); border-color: var(--gold-line); }
-.btn--gold { background: linear-gradient(180deg, var(--gold-light), var(--gold)); border-color: var(--gold-dark); color: #1a1206; font-weight: 600; box-shadow: var(--shadow-glow); }
+.btn--gold { background: linear-gradient(180deg, var(--gold-light), var(--gold)); border-color: var(--gold-dark); color: var(--text-inverse); font-weight: 600; box-shadow: var(--shadow-glow); }
 .btn--gold:hover { box-shadow: var(--shadow-glow), var(--shadow-lg); }
 .badge {
   display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.55rem;

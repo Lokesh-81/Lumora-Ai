@@ -334,7 +334,7 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
               document.getElementById("ai-analysis")?.scrollIntoView({ behavior: "smooth", block: "start" })
             })
           }}
-          className="flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold transition-all shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30 active:scale-98 bg-[var(--gold)] text-white border border-blue-400/30 hover:brightness-105"
+          className="flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold transition-all shadow-md hover:shadow-lg active:scale-98 bg-[var(--gold)] text-text-inverse border border-[var(--gold)] hover:brightness-105"
         >
           <LineChart className="h-4 w-4" />
           {isDerivative ? (hasDerivLive ? "Analyze Option Contract (Live Feed)" : "Analyze Option (Spot & Theoretical Model)") : "Analyze Instrument"}

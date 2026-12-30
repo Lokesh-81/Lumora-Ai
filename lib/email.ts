@@ -57,10 +57,10 @@ function getDynamicGreeting(name?: string): string {
 function renderOtpBoxes(otp:string,label="Verification code"):string {
   const code=escapeHtml(otp.replace(/\D/g,"").slice(0,6))
   return `
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;border:1px solid #D7D9D8;border-radius:12px;background-color:#F3F4F2;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;border:1px solid #D7D4CB;border-radius:12px;background-color:#EFEDE6;">
     <tr><td align="center" style="padding:20px 8px;">
-      <div style="font-size:11px;color:#575957;font-weight:700;letter-spacing:2px;text-transform:uppercase;">${escapeHtml(label)}</div>
-      <div style="font-family:Consolas,'Courier New',monospace;font-size:34px;font-weight:700;letter-spacing:6px;color:#171A19;margin:10px 0 0;">${code}</div>
+      <div style="font-size:11px;color:#505149;font-weight:700;letter-spacing:2px;text-transform:uppercase;">${escapeHtml(label)}</div>
+      <div style="font-family:Consolas,'Courier New',monospace;font-size:36px;font-weight:700;letter-spacing:6px;color:#171916;background-color:#FAF8F2;border:1px solid #D7D4CB;padding:14px 4px;margin:12px 0 0;">${code}</div>
     </td></tr>
   </table>`
 }
@@ -80,12 +80,12 @@ function renderSessionInfo(device?: string, location?: string, requestedAt?: str
     })
 
   return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F3F4F2;border:1px solid #D7D9D8;border-radius:12px;margin:20px 0;padding:16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#EFEDE6;border:1px solid #D7D4CB;border-radius:12px;margin:20px 0;padding:16px;">
       <tr>
-        <td style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#575957;line-height:1.8;">
-          ${device ? `<div>&nbsp;<strong style="color:#171A19;">Device:</strong> ${escapeHtml(device)}</div>` : ""}
-          ${location ? `<div>&nbsp;<strong style="color:#171A19;">Location:</strong> ${escapeHtml(location)}</div>` : ""}
-          <div>&nbsp;<strong style="color:#171A19;">Requested:</strong> ${escapeHtml(timeStr)} (IST)</div>
+        <td style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#505149;line-height:1.8;">
+          ${device ? `<div>&nbsp;<strong style="color:#171916;">Device:</strong> ${escapeHtml(device)}</div>` : ""}
+          ${location ? `<div>&nbsp;<strong style="color:#171916;">Location:</strong> ${escapeHtml(location)}</div>` : ""}
+          <div>&nbsp;<strong style="color:#171916;">Requested:</strong> ${escapeHtml(timeStr)} (IST)</div>
         </td>
       </tr>
     </table>
@@ -94,22 +94,13 @@ function renderSessionInfo(device?: string, location?: string, requestedAt?: str
 
 function renderSecurityNotice(): string {
   return `
-    <div style="background-color:#F3F4F2;border:1px solid #D7D9D8;border-radius:12px;padding:16px;margin:24px 0;text-align:left;">
-      <p style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;color:#171A19;margin:0 0 8px 0;">Security Notice</p>
-      <ul style="margin:0;padding-left:18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#343735;line-height:1.6;">
+    <div style="background-color:#EFEDE6;border:1px solid #D7D4CB;border-radius:12px;padding:16px;margin:24px 0;text-align:left;">
+      <p style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;color:#171916;margin:0 0 8px 0;">Security Notice</p>
+      <ul style="margin:0;padding-left:18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#373831;line-height:1.6;">
         <li style="margin-bottom:4px;">Never share this code with anyone.</li>
         <li style="margin-bottom:4px;">Lumora will never ask for your verification code.</li>
         <li>If this request was not made by you, please secure your account immediately.</li>
       </ul>
-    </div>
-  `
-}
-
-function renderSupportSection(): string {
-  return `
-    <div style="border-top:1px solid #D7D9D8;padding-top:20px;margin-top:28px;text-align:center;">
-      <p style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#575957;margin:0 0 6px 0;">Need help with your account?</p>
-      <a href="mailto:lumora.verify@gmail.com" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#171A19;text-decoration:none;font-weight:600;">lumora.verify@gmail.com</a>
     </div>
   `
 }
@@ -125,25 +116,30 @@ function renderMasterEmailFrame({
   contentHtml: string
   logoUrl: string
 }): string {
+  const heading = subject === "Reset your Lumora AI password" ? "Reset your password." :
+    subject === "Verify your Lumora AI account" ? "Verify your email." :
+    subject === "Welcome to Lumora AI" ? "Welcome to Lumora AI." :
+    subject.replace(/^Lumora AI[: -]*/i, "")
+  const accountSecurity = /^(Verify your|Reset your|Lumora AI Security Notice)/.test(subject)
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${escapeHtml(subject)}</title></head>
-<body style="margin:0;padding:0;background-color:#ECEEEC;font-family:Arial,Helvetica,sans-serif;color:#171A19;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#ECEEEC;">
-<tr><td align="center" style="padding:32px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background-color:#FFFFFF;border:1px solid #D7D9D8;border-radius:16px;overflow:hidden;">
-<tr><td style="padding:24px 26px;border-bottom:1px solid #D7D9D8;">
-  <table role="presentation" cellpadding="0" cellspacing="0"><tr><td><img src="${escapeHtml(logoUrl)}" width="36" height="36" alt="" style="display:block;border:0;"/></td><td style="padding-left:10px;font-size:23px;font-weight:800;letter-spacing:-1px;">Lumora <span style="font-weight:500;">AI</span></td></tr></table>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="color-scheme" content="light"/><meta name="supported-color-schemes" content="light"/><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:0;background-color:#E9E6DD;font-family:Arial,Helvetica,sans-serif;color:#171916;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#E9E6DD" style="background-color:#E9E6DD;color:#171916;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#FAF8F2" style="max-width:570px;background-color:#FAF8F2;color:#171916;border:1px solid #D7D4CB;border-radius:7px;overflow:hidden;">
+<tr><td style="padding:24px 26px;border-bottom:1px solid #D7D4CB;color:#171916;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="36"><img src="${escapeHtml(logoUrl)}" width="36" height="36" alt="" style="display:block;border:0;"/></td><td style="padding-left:10px;color:#171916;font-size:23px;font-weight:800;letter-spacing:-1px;">Lumora <span style="color:#171916;font-size:15px;font-weight:600;">AI</span></td><td align="right" style="font-size:10px;font-weight:700;letter-spacing:1px;color:#505149;">${accountSecurity ? "ACCOUNT SECURITY" : "MARKET RESEARCH"}</td></tr></table>
 </td></tr>
-<tr><td style="padding:28px 26px 18px;">
-  <h1 style="font-size:25px;line-height:1.2;letter-spacing:-0.6px;margin:0 0 20px;color:#171A19;">${escapeHtml(subject.replace(/^Lumora AI[: -]*/i,""))}</h1>
-  <p style="font-size:15px;font-weight:600;line-height:1.5;margin:0 0 16px;">${escapeHtml(greeting)}</p>
+<tr><td bgcolor="#FAF8F2" style="padding:32px 26px 24px;background-color:#FAF8F2;color:#171916;">
+  <h1 style="font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:38px;line-height:1.08;letter-spacing:-1.6px;margin:0 0 24px;color:#171916;background-color:#FAF8F2;-webkit-text-fill-color:#171916;">${escapeHtml(heading)}</h1>
+  <p style="font-size:15px;font-weight:600;line-height:1.5;margin:0 0 16px;color:#171916;">${escapeHtml(greeting)}</p>
   ${contentHtml}
-  ${renderSupportSection()}
 </td></tr>
-<tr><td style="padding:22px 26px;background-color:#F3F4F2;border-top:1px solid #D7D9D8;">
-  <div style="font-weight:900;letter-spacing:-1px;font-size:26px;color:#171A19;">LUMORA-AI</div>
-  <div style="font-size:11px;color:#575957;margin-top:8px;">Research &amp; education only · <a href="https://www.lumoraai.in/" style="color:#171A19;text-decoration:underline;">lumoraai.in</a></div>
-  <div style="font-size:11px;color:#575957;margin-top:8px;">&copy; ${new Date().getFullYear()} Lumora AI</div>
+<tr><td bgcolor="#171916" style="padding:24px 26px;background-color:#171916;color:#FFFDF8;">
+  <p style="font-size:12px;color:#D4D2C8;margin:0 0 5px;">Need assistance?</p>
+  <a href="mailto:lumora.verify@gmail.com" style="font-size:13px;color:#FFFDF8;font-weight:600;text-decoration:underline;">lumora.verify@gmail.com</a>
+  <div style="font-family:Arial,Helvetica,sans-serif;font-weight:900;letter-spacing:-1.9px;font-size:42px;line-height:1.15;color:#FFFDF8;margin:28px 0 16px;-webkit-text-fill-color:#FFFDF8;">LUMORA-AI</div>
+  <div style="border-top:1px solid #505149;padding-top:12px;font-size:11px;line-height:1.6;color:#D4D2C8;">Research &amp; education only · <a href="https://www.lumoraai.in/" style="color:#FFFDF8;text-decoration:underline;">lumoraai.in</a><br/>&copy; ${new Date().getFullYear()} Lumora AI</div>
 </td></tr>
 </table></td></tr></table>
 </body></html>`
@@ -169,23 +165,23 @@ export function buildSignupVerificationEmail({
   const greeting = getDynamicGreeting(name)
 
   const contentHtml = `
-    <p style="font-size:14px;color:#454845;line-height:1.6;margin:0 0 16px;">
+    <p style="font-size:14px;color:#373831;line-height:1.6;margin:0 0 16px;">
       Welcome to Lumora AI! Please verify your email address to complete your registration and activate your account.
     </p>
 
-    <p style="font-size:14px;color:#171A19;line-height:1.6;margin:0 0 12px;font-weight:600;">
+    <p style="font-size:14px;color:#171916;line-height:1.6;margin:0 0 12px;font-weight:600;">
       Your 6-digit verification code:
     </p>
 
     ${renderOtpBoxes(otp)}
 
     <div style="text-align:center;margin:24px 0;">
-      <a href="${escapeHtml(ctaUrl)}" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <a href="${escapeHtml(ctaUrl)}" style="background-color:#171916;color:#FFFDF8;display:block;padding:16px 18px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
         Verify Email Address
       </a>
     </div>
 
-    <p style="font-size:13px;color:#575957;margin:16px 0;text-align:center;">
+    <p style="font-size:13px;color:#505149;margin:16px 0;text-align:center;">
       This verification code expires in <strong>5 minutes</strong>.
     </p>
 
@@ -234,23 +230,23 @@ export function buildForgotPasswordEmail({
   const greeting = getDynamicGreeting(name)
 
   const contentHtml = `
-    <p style="font-size:14px;color:#454845;line-height:1.6;margin:0 0 16px;">
+    <p style="font-size:14px;color:#373831;line-height:1.6;margin:0 0 16px;">
       We received a request to reset your Lumora AI account password.
     </p>
 
-    <p style="font-size:14px;color:#454845;line-height:1.6;margin:0 0 20px;">
+    <p style="font-size:14px;color:#373831;line-height:1.6;margin:0 0 20px;">
       If this was you, use the verification code below or click the button to proceed. If you didn't request this, you can safely ignore this message.
     </p>
 
     ${renderOtpBoxes(otp,"Reset code")}
 
     <div style="text-align:center;margin:24px 0;">
-      <a href="${escapeHtml(ctaUrl)}" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <a href="${escapeHtml(ctaUrl)}" style="background-color:#171916;color:#FFFDF8;display:block;padding:16px 18px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
         Reset Password
       </a>
     </div>
 
-    <p style="font-size:13px;color:#575957;margin:16px 0;text-align:center;">
+    <p style="font-size:13px;color:#505149;margin:16px 0;text-align:center;">
       This verification code expires in <strong>5 minutes</strong>.
     </p>
 
@@ -308,13 +304,13 @@ export function buildWelcomeEmail({ email, name }: { email: string; name?: strin
   const greeting = getDynamicGreeting(name)
 
   const contentHtml = `
-    <p style="font-size:14px;color:#454845;line-height:1.6;margin:0 0 20px;">
+    <p style="font-size:14px;color:#373831;line-height:1.6;margin:0 0 20px;">
       Thank you for joining Lumora AI, your institutional-grade AI investment copilot. We're excited to help you analyze markets, optimize portfolios, and discover intelligent trading opportunities.
     </p>
 
-    <div style="background-color:#FFFFFF;border:1px solid #D7D9D8;border-radius:16px;padding:20px;margin:24px 0;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
-      <h3 style="font-size:15px;color:#171A19;margin:0 0 12px;font-weight:600;">What you can do with Lumora:</h3>
-      <ul style="margin:0;padding-left:18px;font-size:13px;color:#454845;line-height:1.8;">
+    <div style="background-color:#FFFDF8;border:1px solid #D7D4CB;border-radius:16px;padding:20px;margin:24px 0;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+      <h3 style="font-size:15px;color:#171916;margin:0 0 12px;font-weight:600;">What you can do with Lumora:</h3>
+      <ul style="margin:0;padding-left:18px;font-size:13px;color:#373831;line-height:1.8;">
         <li><strong>Real-Time AI Trade Intelligence:</strong> Automated technical & fundamental scoring</li>
         <li><strong>Portfolio Optimization:</strong> Multi-asset risk modeling and rebalancing insights</li>
         <li><strong>Smart Alerts:</strong> Immediate notifications on price breakouts & trend shifts</li>
@@ -322,7 +318,7 @@ export function buildWelcomeEmail({ email, name }: { email: string; name?: strin
     </div>
 
     <div style="text-align:center;margin:28px 0;">
-      <a href="${escapeHtml(baseUrl)}" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <a href="${escapeHtml(baseUrl)}" style="background-color:#171916;color:#FFFDF8;display:block;padding:16px 18px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
         Explore Lumora AI
       </a>
     </div>
@@ -370,17 +366,17 @@ export function buildPortfolioAlertEmail({
   const greeting = getDynamicGreeting(name)
 
   const contentHtml = `
-    <div style="background-color:#FFFFFF;border:1px solid #D7D9D8;border-radius:16px;padding:20px;margin:20px 0;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+    <div style="background-color:#FFFDF8;border:1px solid #D7D4CB;border-radius:16px;padding:20px;margin:20px 0;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
       <div style="margin-bottom:12px;">
-        <span style="display:inline-block;padding:4px 10px;background-color:#171A19;color:#FFFFFF;font-size:12px;font-weight:700;border-radius:6px;margin-right:8px;">${escapeHtml(symbol)}</span>
-        <span style="font-size:12px;color:#575957;text-transform:uppercase;">${escapeHtml(alertType || "Portfolio Alert")}</span>
+        <span style="display:inline-block;padding:4px 10px;background-color:#171916;color:#FFFDF8;font-size:12px;font-weight:700;border-radius:6px;margin-right:8px;">${escapeHtml(symbol)}</span>
+        <span style="font-size:12px;color:#505149;text-transform:uppercase;">${escapeHtml(alertType || "Portfolio Alert")}</span>
       </div>
-      <h3 style="font-size:16px;color:#171A19;margin:8px 0;font-weight:700;">${escapeHtml(title)}</h3>
-      <p style="font-size:14px;color:#454845;line-height:1.6;margin:8px 0 0;">${escapeHtml(message)}</p>
+      <h3 style="font-size:16px;color:#171916;margin:8px 0;font-weight:700;">${escapeHtml(title)}</h3>
+      <p style="font-size:14px;color:#373831;line-height:1.6;margin:8px 0 0;">${escapeHtml(message)}</p>
     </div>
 
     <div style="text-align:center;margin:24px 0;">
-      <a href="${escapeHtml(baseUrl)}/dashboard" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:12px 32px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;">
+      <a href="${escapeHtml(baseUrl)}/dashboard" style="background-color:#171916;color:#FFFDF8;display:inline-block;padding:12px 32px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;">
         View Position
       </a>
     </div>
@@ -420,7 +416,7 @@ export function buildPortfolioPerformanceEmail({
   topGainers?: string[]
 }) {
   const isPositive = returnPct >= 0
-  const returnColor = isPositive ? "#171A19" : "#171A19"
+  const returnColor = isPositive ? "#171916" : "#171916"
   const sign = isPositive ? "+" : ""
   const subject = `Lumora AI Portfolio Performance: ${sign}${returnPct.toFixed(2)}%`
   const baseUrl = getAppBaseUrl()
@@ -428,29 +424,29 @@ export function buildPortfolioPerformanceEmail({
   const greeting = getDynamicGreeting(name)
 
   const contentHtml = `
-    <p style="font-size:14px;color:#454845;line-height:1.6;margin:0 0 20px;">
-      Here is your latest performance report for <strong style="color:#171A19;">${escapeHtml(portfolioName || "Main Portfolio")}</strong>.
+    <p style="font-size:14px;color:#373831;line-height:1.6;margin:0 0 20px;">
+      Here is your latest performance report for <strong style="color:#171916;">${escapeHtml(portfolioName || "Main Portfolio")}</strong>.
     </p>
 
-    <div style="background-color:#FFFFFF;border:1px solid #D7D9D8;border-radius:16px;padding:24px;margin:20px 0;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
-      <p style="font-size:11px;color:#575957;margin:0 0 6px;text-transform:uppercase;letter-spacing:1px;font-weight:600;">Period Return</p>
+    <div style="background-color:#FFFDF8;border:1px solid #D7D4CB;border-radius:16px;padding:24px;margin:20px 0;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+      <p style="font-size:11px;color:#505149;margin:0 0 6px;text-transform:uppercase;letter-spacing:1px;font-weight:600;">Period Return</p>
       <div style="font-size:36px;font-weight:800;color:${returnColor};">${sign}${returnPct.toFixed(2)}%</div>
-      ${totalValue ? `<p style="font-size:14px;color:#171A19;margin:8px 0 0;font-weight:600;">Total Portfolio Value: ${escapeHtml(totalValue)}</p>` : ""}
+      ${totalValue ? `<p style="font-size:14px;color:#171916;margin:8px 0 0;font-weight:600;">Total Portfolio Value: ${escapeHtml(totalValue)}</p>` : ""}
     </div>
 
     ${
       topGainers && topGainers.length > 0
         ? `
-      <div style="background-color:#F3F4F2;border:1px solid #D7D9D8;border-radius:12px;padding:16px;margin:20px 0;">
-        <p style="font-size:11px;font-weight:700;color:#171A19;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.5px;">Top Movers:</p>
-        <p style="font-size:13px;color:#454845;margin:0;line-height:1.6;">${topGainers.map(escapeHtml).join(" &bull; ")}</p>
+      <div style="background-color:#EFEDE6;border:1px solid #D7D4CB;border-radius:12px;padding:16px;margin:20px 0;">
+        <p style="font-size:11px;font-weight:700;color:#171916;margin:0 0 8px;text-transform:uppercase;letter-spacing:0.5px;">Top Movers:</p>
+        <p style="font-size:13px;color:#373831;margin:0;line-height:1.6;">${topGainers.map(escapeHtml).join(" &bull; ")}</p>
       </div>
     `
         : ""
     }
 
     <div style="text-align:center;margin:24px 0;">
-      <a href="${escapeHtml(baseUrl)}/portfolio" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <a href="${escapeHtml(baseUrl)}/portfolio" style="background-color:#171916;color:#FFFDF8;display:block;padding:16px 18px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
         Open Portfolio Analytics
       </a>
     </div>
@@ -494,19 +490,19 @@ export function buildSecurityAlertEmail({
   const greeting = getDynamicGreeting(name)
 
   const contentHtml = `
-    <div style="background-color:#F3F4F2;border:1px solid #D7D9D8;border-radius:16px;padding:20px;margin:20px 0;">
-      <h3 style="font-size:15px;color:#171A19;margin:0 0 8px;font-weight:700;">Security Notice: ${escapeHtml(title)}</h3>
-      <p style="font-size:14px;color:#343735;line-height:1.6;margin:0;">${escapeHtml(description)}</p>
+    <div style="background-color:#EFEDE6;border:1px solid #D7D4CB;border-radius:16px;padding:20px;margin:20px 0;">
+      <h3 style="font-size:15px;color:#171916;margin:0 0 8px;font-weight:700;">Security Notice: ${escapeHtml(title)}</h3>
+      <p style="font-size:14px;color:#373831;line-height:1.6;margin:0;">${escapeHtml(description)}</p>
     </div>
 
     ${renderSessionInfo(device, location)}
 
-    <p style="font-size:13px;color:#575957;line-height:1.6;margin:20px 0 0;">
+    <p style="font-size:13px;color:#505149;line-height:1.6;margin:20px 0 0;">
       If this was not authorized by you, please secure your account immediately.
     </p>
 
     <div style="text-align:center;margin:24px 0;">
-      <a href="${escapeHtml(baseUrl)}/reset-password" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <a href="${escapeHtml(baseUrl)}/reset-password" style="background-color:#171916;color:#FFFDF8;display:block;padding:16px 18px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
         Secure Account
       </a>
     </div>
@@ -557,18 +553,18 @@ export function buildStockDigestEmail({
     .map((s) => {
       const isPositive = s.changePercent >= 0
       const sign = isPositive ? "+" : ""
-      const color = isPositive ? "#171A19" : "#171A19"
-      const bg = isPositive ? "#F3F4F2" : "#F3F4F2"
-      const border = isPositive ? "#D7D9D8" : "#D7D9D8"
+      const color = isPositive ? "#171916" : "#171916"
+      const bg = isPositive ? "#EFEDE6" : "#EFEDE6"
+      const border = isPositive ? "#D7D4CB" : "#D7D4CB"
 
       return `
       <tr>
-        <td style="padding:12px 16px;border-bottom:1px solid #D7D9D8;background-color:#FFFFFF;">
-          <div style="font-weight:700;font-size:14px;color:#171A19;">${escapeHtml(s.symbol)}</div>
-          <div style="font-size:12px;color:#575957;margin-top:2px;">${escapeHtml(s.name)}</div>
+        <td style="padding:12px 16px;border-bottom:1px solid #D7D4CB;background-color:#FFFDF8;">
+          <div style="font-weight:700;font-size:14px;color:#171916;">${escapeHtml(s.symbol)}</div>
+          <div style="font-size:12px;color:#505149;margin-top:2px;">${escapeHtml(s.name)}</div>
         </td>
-        <td style="padding:12px 16px;border-bottom:1px solid #D7D9D8;text-align:right;background-color:#FFFFFF;">
-          <div style="font-weight:600;font-size:14px;color:#171A19;">${s.price.toFixed(2)} ${escapeHtml(s.currency)}</div>
+        <td style="padding:12px 16px;border-bottom:1px solid #D7D4CB;text-align:right;background-color:#FFFDF8;">
+          <div style="font-weight:600;font-size:14px;color:#171916;">${s.price.toFixed(2)} ${escapeHtml(s.currency)}</div>
           <div style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;color:${color};background-color:${bg};border:1px solid ${border};">
             ${sign}${s.changePercent.toFixed(2)}%
           </div>
@@ -579,21 +575,21 @@ export function buildStockDigestEmail({
     .join("")
 
   const contentHtml = `
-    <div style="background-color:#F3F4F2;border:1px solid #D7D9D8;border-radius:14px;padding:18px;margin:20px 0;">
+    <div style="background-color:#EFEDE6;border:1px solid #D7D4CB;border-radius:14px;padding:18px;margin:20px 0;">
       <div style="margin-bottom:8px;">
-        <span style="display:inline-block;padding:3px 8px;background-color:#171A19;color:#FFFFFF;font-size:10px;font-weight:700;border-radius:4px;text-transform:uppercase;letter-spacing:0.5px;margin-right:6px;">AI research</span>
-        <strong style="font-size:12px;color:#171A19;text-transform:uppercase;letter-spacing:0.05em;">3-Day AI Intelligence Snapshot</strong>
+        <span style="display:inline-block;padding:3px 8px;background-color:#171916;color:#FFFDF8;font-size:10px;font-weight:700;border-radius:4px;text-transform:uppercase;letter-spacing:0.5px;margin-right:6px;">AI research</span>
+        <strong style="font-size:12px;color:#171916;text-transform:uppercase;letter-spacing:0.05em;">3-Day AI Intelligence Snapshot</strong>
       </div>
-      <p style="font-size:14px;color:#343735;line-height:1.6;margin:0;">
+      <p style="font-size:14px;color:#373831;line-height:1.6;margin:0;">
         ${escapeHtml(summary)}
       </p>
     </div>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFFFF;border:1px solid #D7D9D8;border-radius:12px;margin:20px 0;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFDF8;border:1px solid #D7D4CB;border-radius:12px;margin:20px 0;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
       <thead>
-        <tr style="background-color:#F3F4F2;border-bottom:1px solid #D7D9D8;">
-          <th style="padding:10px 16px;text-align:left;font-size:11px;color:#575957;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Tracked Asset</th>
-          <th style="padding:10px 16px;text-align:right;font-size:11px;color:#575957;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Latest Price</th>
+        <tr style="background-color:#EFEDE6;border-bottom:1px solid #D7D4CB;">
+          <th style="padding:10px 16px;text-align:left;font-size:11px;color:#505149;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Tracked Asset</th>
+          <th style="padding:10px 16px;text-align:right;font-size:11px;color:#505149;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Latest Price</th>
         </tr>
       </thead>
       <tbody>
@@ -602,12 +598,12 @@ export function buildStockDigestEmail({
     </table>
 
     <div style="text-align:center;margin:28px 0 16px;">
-      <a href="${escapeHtml(baseUrl)}/dashboard" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <a href="${escapeHtml(baseUrl)}/dashboard" style="background-color:#171916;color:#FFFDF8;display:block;padding:16px 18px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
         Open Markets Terminal &rarr;
       </a>
     </div>
 
-    <p style="font-size:11px;color:#575957;text-align:center;line-height:1.5;margin:16px 0 0;">
+    <p style="font-size:11px;color:#505149;text-align:center;line-height:1.5;margin:16px 0 0;">
       This update is based on your recent market activity, watchlist, and portfolio on Lumora AI. Generated automatically every 3 days.
     </p>
   `
@@ -657,18 +653,18 @@ export function buildInactiveUserEmail({
     .map((s) => {
       const isPositive = s.changePercent >= 0
       const sign = isPositive ? "+" : ""
-      const color = isPositive ? "#171A19" : "#171A19"
-      const bg = isPositive ? "#F3F4F2" : "#F3F4F2"
-      const border = isPositive ? "#D7D9D8" : "#D7D9D8"
+      const color = isPositive ? "#171916" : "#171916"
+      const bg = isPositive ? "#EFEDE6" : "#EFEDE6"
+      const border = isPositive ? "#D7D4CB" : "#D7D4CB"
 
       return `
       <tr>
-        <td style="padding:12px 16px;border-bottom:1px solid #D7D9D8;background-color:#FFFFFF;">
-          <div style="font-weight:700;font-size:14px;color:#171A19;">${escapeHtml(s.symbol)}</div>
-          <div style="font-size:12px;color:#575957;margin-top:2px;">${escapeHtml(s.name)}</div>
+        <td style="padding:12px 16px;border-bottom:1px solid #D7D4CB;background-color:#FFFDF8;">
+          <div style="font-weight:700;font-size:14px;color:#171916;">${escapeHtml(s.symbol)}</div>
+          <div style="font-size:12px;color:#505149;margin-top:2px;">${escapeHtml(s.name)}</div>
         </td>
-        <td style="padding:12px 16px;border-bottom:1px solid #D7D9D8;text-align:right;background-color:#FFFFFF;">
-          <div style="font-weight:600;font-size:14px;color:#171A19;">${s.price.toFixed(2)} ${escapeHtml(s.currency)}</div>
+        <td style="padding:12px 16px;border-bottom:1px solid #D7D4CB;text-align:right;background-color:#FFFDF8;">
+          <div style="font-weight:600;font-size:14px;color:#171916;">${s.price.toFixed(2)} ${escapeHtml(s.currency)}</div>
           <div style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;color:${color};background-color:${bg};border:1px solid ${border};">
             ${sign}${s.changePercent.toFixed(2)}%
           </div>
@@ -679,16 +675,16 @@ export function buildInactiveUserEmail({
     .join("")
 
   const contentHtml = `
-    <p style="font-size:14px;color:#454845;line-height:1.6;margin:0 0 16px;">
+    <p style="font-size:14px;color:#373831;line-height:1.6;margin:0 0 16px;">
       Markets move quickly. Here is a brief recap of key momentum and recent price action across the assets you follow on Lumora AI.
     </p>
 
-    <div style="background-color:#F3F4F2;border:1px solid #D7D9D8;border-radius:14px;padding:18px;margin:20px 0;">
+    <div style="background-color:#EFEDE6;border:1px solid #D7D4CB;border-radius:14px;padding:18px;margin:20px 0;">
       <div style="margin-bottom:8px;">
-        <span style="display:inline-block;padding:3px 8px;background-color:#171A19;color:#FFFFFF;font-size:10px;font-weight:700;border-radius:4px;text-transform:uppercase;letter-spacing:0.5px;margin-right:6px;">AI Summary</span>
-        <strong style="font-size:12px;color:#171A19;text-transform:uppercase;letter-spacing:0.05em;">Market Developments</strong>
+        <span style="display:inline-block;padding:3px 8px;background-color:#171916;color:#FFFDF8;font-size:10px;font-weight:700;border-radius:4px;text-transform:uppercase;letter-spacing:0.5px;margin-right:6px;">AI Summary</span>
+        <strong style="font-size:12px;color:#171916;text-transform:uppercase;letter-spacing:0.05em;">Market Developments</strong>
       </div>
-      <p style="font-size:14px;color:#343735;line-height:1.6;margin:0;">
+      <p style="font-size:14px;color:#373831;line-height:1.6;margin:0;">
         ${escapeHtml(summary)}
       </p>
     </div>
@@ -696,11 +692,11 @@ export function buildInactiveUserEmail({
     ${
       stocks.length > 0
         ? `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFFFF;border:1px solid #D7D9D8;border-radius:12px;margin:20px 0;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFDF8;border:1px solid #D7D4CB;border-radius:12px;margin:20px 0;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.02);">
       <thead>
-        <tr style="background-color:#F3F4F2;border-bottom:1px solid #D7D9D8;">
-          <th style="padding:10px 16px;text-align:left;font-size:11px;color:#575957;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Asset</th>
-          <th style="padding:10px 16px;text-align:right;font-size:11px;color:#575957;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Price</th>
+        <tr style="background-color:#EFEDE6;border-bottom:1px solid #D7D4CB;">
+          <th style="padding:10px 16px;text-align:left;font-size:11px;color:#505149;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Asset</th>
+          <th style="padding:10px 16px;text-align:right;font-size:11px;color:#505149;text-transform:uppercase;font-weight:700;letter-spacing:0.5px;">Price</th>
         </tr>
       </thead>
       <tbody>
@@ -712,12 +708,12 @@ export function buildInactiveUserEmail({
     }
 
     <div style="text-align:center;margin:28px 0 16px;">
-      <a href="${escapeHtml(baseUrl)}/dashboard" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <a href="${escapeHtml(baseUrl)}/dashboard" style="background-color:#171916;color:#FFFDF8;display:block;padding:16px 18px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
         Return to Lumora AI &rarr;
       </a>
     </div>
 
-    <p style="font-size:11px;color:#575957;text-align:center;line-height:1.5;margin:16px 0 0;">
+    <p style="font-size:11px;color:#505149;text-align:center;line-height:1.5;margin:16px 0 0;">
       You can manage your notification preferences anytime from your account settings.
     </p>
   `
@@ -748,56 +744,56 @@ export function buildWhatsNewEmail({ email, name }: { email: string; name?: stri
   const greeting = getDynamicGreeting(name)
 
   const contentHtml = `
-    <p style="font-size:14px;color:#454845;line-height:1.6;margin:0 0 20px;">
+    <p style="font-size:14px;color:#373831;line-height:1.6;margin:0 0 20px;">
       We have just rolled out a major production upgrade to Lumora AI, making your market intelligence faster, deeper, and more personalized.
     </p>
 
-    <div style="background-color:#FFFFFF;border:1px solid #D7D9D8;border-radius:16px;padding:22px;margin:20px 0;box-shadow:0 2px 8px rgba(0,0,0,0.02);">
-      <h3 style="font-size:15px;color:#171A19;margin:0 0 16px;font-weight:700;">Key Enhancements</h3>
+    <div style="background-color:#FFFDF8;border:1px solid #D7D4CB;border-radius:16px;padding:22px;margin:20px 0;box-shadow:0 2px 8px rgba(0,0,0,0.02);">
+      <h3 style="font-size:15px;color:#171916;margin:0 0 16px;font-weight:700;">Key Enhancements</h3>
 
       <div style="margin-bottom:14px;">
-        <div style="font-size:13px;font-weight:700;color:#171A19;">Upgraded to the AI research engine</div>
-        <div style="font-size:12px;color:#454845;line-height:1.6;margin-top:2px;">
+        <div style="font-size:13px;font-weight:700;color:#171916;">Upgraded to the AI research engine</div>
+        <div style="font-size:12px;color:#373831;line-height:1.6;margin-top:2px;">
           Structured research with deeper technical momentum analysis and crisp market trade planning.
         </div>
       </div>
 
       <div style="margin-bottom:14px;">
-        <div style="font-size:13px;font-weight:700;color:#171A19;">One-Click Google Sign-In</div>
-        <div style="font-size:12px;color:#454845;line-height:1.6;margin-top:2px;">
+        <div style="font-size:13px;font-weight:700;color:#171916;">One-Click Google Sign-In</div>
+        <div style="font-size:12px;color:#373831;line-height:1.6;margin-top:2px;">
           Seamlessly authenticate with your Google account while maintaining complete data isolation and instant access.
         </div>
       </div>
 
       <div style="margin-bottom:14px;">
-        <div style="font-size:13px;font-weight:700;color:#171A19;">Expanded Stock &amp; Derivative Universe</div>
-        <div style="font-size:12px;color:#454845;line-height:1.6;margin-top:2px;">
+        <div style="font-size:13px;font-weight:700;color:#171916;">Expanded Stock &amp; Derivative Universe</div>
+        <div style="font-size:12px;color:#373831;line-height:1.6;margin-top:2px;">
           Universal search covering global equities, Indian NSE/BSE stocks, benchmark indices, and comprehensive option-chain analytics.
         </div>
       </div>
 
       <div style="margin-bottom:14px;">
-        <div style="font-size:13px;font-weight:700;color:#171A19;">Personalized 3-Day Stock Intelligence Digest</div>
-        <div style="font-size:12px;color:#454845;line-height:1.6;margin-top:2px;">
+        <div style="font-size:13px;font-weight:700;color:#171916;">Personalized 3-Day Stock Intelligence Digest</div>
+        <div style="font-size:12px;color:#373831;line-height:1.6;margin-top:2px;">
           Automated multi-asset intelligence synthesized from your active watchlist, portfolio holdings, and search history.
         </div>
       </div>
 
       <div>
-        <div style="font-size:13px;font-weight:700;color:#171A19;">Granular Notification Preferences</div>
-        <div style="font-size:12px;color:#454845;line-height:1.6;margin-top:2px;">
+        <div style="font-size:13px;font-weight:700;color:#171916;">Granular Notification Preferences</div>
+        <div style="font-size:12px;color:#373831;line-height:1.6;margin-top:2px;">
           Full user control over email digests, price alerts, AI research notes, and portfolio updates directly from your dashboard.
         </div>
       </div>
     </div>
 
     <div style="text-align:center;margin:28px 0 16px;">
-      <a href="${escapeHtml(baseUrl)}/dashboard" style="background-color:#171A19;color:#FFFFFF;display:inline-block;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+      <a href="${escapeHtml(baseUrl)}/dashboard" style="background-color:#171916;color:#FFFDF8;display:block;padding:16px 18px;border-radius:5px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.08);">
         Explore the New Lumora AI &rarr;
       </a>
     </div>
 
-    <p style="font-size:11px;color:#575957;text-align:center;line-height:1.5;margin:16px 0 0;">
+    <p style="font-size:11px;color:#505149;text-align:center;line-height:1.5;margin:16px 0 0;">
       You received this one-time product announcement as a registered user of Lumora AI.
     </p>
   `

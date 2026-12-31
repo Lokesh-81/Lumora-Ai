@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getOptionChain } from "@/lib/options"
 import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
 import { symbolSchema } from "@/lib/security-policy"
+import { optionInsights } from "@/lib/options-insights"
 import { cachedPublic,publicData } from "@/lib/public-cache"
 
 export const runtime = "nodejs"
@@ -16,12 +17,12 @@ export async function GET(req: Request) {
   const expiry = searchParams.get("expiry")?.trim() || undefined
 
   const date=expiry?new Date(expiry+"T00:00:00Z"):null
-  if (!symbol||!symbolSchema.safeParse(symbol).success||(expiry&&(!/^\d{4}-\d{2}-\d{2}$/.test(expiry)||!date||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==expiry))) {
+  if (searchParams.getAll("symbol").length!==1||searchParams.getAll("expiry").length>1||[...searchParams.keys()].some(k=>k!=="symbol"&&k!=="expiry")||!symbol||!symbolSchema.safeParse(symbol).success||(expiry&&(!/^\d{4}-\d{2}-\d{2}$/.test(expiry)||!date||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==expiry))) {
     return NextResponse.json({ error: "Invalid instrument or expiry" }, { status: 400 })
   }
 
   try {
-    const data = await cachedPublic("options-v2",JSON.stringify([symbol,expiry]),30,()=>getOptionChain({ symbol, expiry }))
+    const data = await cachedPublic("options-v3",JSON.stringify([symbol,expiry]),60,async()=>{const chain=await getOptionChain({symbol,expiry});if(!chain)throw Error("Option chain unavailable");const insights=optionInsights(chain);return {...chain,pcr:insights.pcr,maxPain:insights.maxPainStrikes.length===1?insights.maxPainStrikes[0]:null}})
     if (!data) {
       return NextResponse.json({
         available: false,
@@ -30,12 +31,12 @@ export async function GET(req: Request) {
         provider: null,
       })
     }
-    return publicData({ available: true, data },30)
+    return publicData({ available: true, data },60)
   } catch {
     return NextResponse.json({
       available: false,
       symbol,
       message: "Options data unavailable",
-    })
+    },{status:503,headers:{"Cache-Control":"private, no-store"}})
   }
 }

@@ -13,6 +13,6 @@ export function OptionsTerminal(){
    <label className="text-xs font-semibold flex flex-wrap items-center gap-3">Underlying instrument<select aria-label="Options underlying" value={symbol} onChange={e=>setSymbol(e.target.value)} className="rounded-lg bg-[var(--surface-alt)] border border-[var(--line)] min-w-[190px] px-3 py-2.5 text-sm font-semibold">{groups.map(g=><optgroup key={g.label} label={g.label}>{g.items.map(([code,label])=><option key={code} value={code}>{label}</option>)}</optgroup>)}</select></label>
    <span className="text-xs text-muted-foreground">Quote snapshots loaded on demand · no automatic polling</span>
   </div>
-  <OptionChain key={symbol} symbol={symbol}/>
+  <OptionChain key={symbol} symbol={symbol} insights/>
  </section>
 }

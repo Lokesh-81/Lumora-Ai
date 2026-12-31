@@ -1,3 +1,4 @@
+import { SingleFlight } from "@/lib/single-flight"
 import { getQuote } from "@/lib/market"
 import {
   parseOptionQuery,
@@ -32,29 +33,35 @@ export interface OptionsProvider {
 
 let crumbOptCache: { crumb: string; cookie: string; at: number } | null = null
 
+const crumbFlights=new SingleFlight()
+let crumbRetryAfter=0
 async function getYfCrumb(): Promise<{ crumb: string; cookie: string } | null> {
   if (crumbOptCache && Date.now() - crumbOptCache.at < 30 * 60 * 1000) {
     return { crumb: crumbOptCache.crumb, cookie: crumbOptCache.cookie }
   }
+  if(Date.now()<crumbRetryAfter)return null
+  return crumbFlights.run("yahoo-crumb",async()=>{
   try {
     const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-    const c1 = await fetch("https://fc.yahoo.com", { headers: { "User-Agent": ua } })
+    const c1 = await fetch("https://fc.yahoo.com", { headers: { "User-Agent": ua },signal:AbortSignal.timeout(2500),cache:"no-store" })
     let cookie = c1.headers.get("set-cookie") ?? ""
     if (!cookie) {
-      const c2 = await fetch("https://finance.yahoo.com", { headers: { "User-Agent": ua } })
+      const c2 = await fetch("https://finance.yahoo.com", { headers: { "User-Agent": ua },signal:AbortSignal.timeout(2500),cache:"no-store" })
       cookie = c2.headers.get("set-cookie") ?? ""
     }
     cookie = cookie.split(";")[0] ?? ""
     const res = await fetch("https://query1.finance.yahoo.com/v1/test/getcrumb", {
-      headers: { "User-Agent": ua, Accept: "text/plain", ...(cookie ? { Cookie: cookie } : {}) },
+      headers: { "User-Agent": ua, Accept: "text/plain", ...(cookie ? { Cookie: cookie } : {}) },signal:AbortSignal.timeout(2500),cache:"no-store",
     })
     const crumb = (await res.text()).trim()
-    if (!crumb || crumb.includes("<")) return null
+    if (!res.ok||!crumb||crumb.length>200||/[<>\s]/.test(crumb)) throw Error("Crumb unavailable")
     crumbOptCache = { crumb, cookie, at: Date.now() }
     return { crumb, cookie }
   } catch {
+    crumbRetryAfter=Date.now()+30000
     return null
   }
+  })
 }
 
 export class YahooFinanceOptionsProvider implements OptionsProvider {
@@ -98,7 +105,7 @@ export class YahooFinanceOptionsProvider implements OptionsProvider {
 
       const headers: Record<string, string> = { "User-Agent": ua, Accept: "application/json" }
       if (auth?.cookie) headers.Cookie = auth.cookie
-      const res = await fetch(url, { headers })
+      const res = await fetch(url, { headers,signal:AbortSignal.timeout(5000),cache:"no-store" })
       if (!res.ok) return null
       const json = await res.json()
       const opt = json?.optionChain?.result?.[0]

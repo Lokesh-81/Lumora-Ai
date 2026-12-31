@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, memo } from "react"
 import { motion, AnimatePresence } from "motion/react"
 import useSWR from "swr"
+import { DerivativesInsights } from "./derivatives-insights"
 import { OptionPayoff } from "./option-payoff"
 import {
   Loader2,
@@ -24,7 +25,7 @@ import type { OptionChainData, OptionContract } from "@/lib/options"
 import { parseOptionQuery } from "@/lib/instrument"
 import { calculateTheoreticalOption } from "@/lib/derivatives/black-scholes"
 
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
+const fetcher = async (url: string) => {const r=await fetch(url);const d=await r.json();if(!r.ok)throw Error(d.error??d.message??"Option chain unavailable.");return d}
 
 function fmt(n: number | null | undefined, d = 2) {
   return n == null ? "—" : n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -59,11 +60,13 @@ export function OptionChain({
   defaultStrike,
   defaultType,
   defaultExpiry,
+  insights = false,
 }: {
   symbol: string
   defaultStrike?: number
   defaultType?: "CE" | "PE"
   defaultExpiry?: string
+  insights?: boolean
 }) {
   const [expiry, setExpiry] = useState("")
   const [expiries, setExpiries] = useState<string[]>([])
@@ -82,10 +85,13 @@ export function OptionChain({
   const targetType = defaultType ?? parsedOption?.optionType
   const targetExpiry = defaultExpiry ?? parsedOption?.expiry
 
-  const { data, isLoading, error } = useSWR(
+  const [refreshAfter,setRefreshAfter]=useState(0)
+  const [clock,setClock]=useState(0)
+  useEffect(()=>{if(!refreshAfter)return;const id=setInterval(()=>{const now=Date.now();setClock(now);if(now>=refreshAfter)clearInterval(id)},1000);return()=>clearInterval(id)},[refreshAfter])
+  const { data, isLoading, error, isValidating, mutate } = useSWR(
     `/api/options?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiry=${encodeURIComponent(expiry)}` : ""}`,
     fetcher,
-    { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false, dedupingInterval: 15000 }
+    { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false, dedupingInterval: 60000 }
   )
 
   useEffect(() => {
@@ -106,6 +112,7 @@ export function OptionChain({
     }
   }, [data, expiry, targetExpiry])
 
+  function refresh(){if(isValidating||Date.now()<refreshAfter)return;const now=Date.now();setClock(now);setRefreshAfter(now+60000);void mutate().catch(()=>{})}
   const chain: OptionChainData | null = data?.data ?? null
   const activeExpiry=expiry||chain?.expiry||""
   const available = data?.available ?? false
@@ -229,14 +236,15 @@ export function OptionChain({
     )
   }
 
-  if (error || !chain) {
+  if (!chain) {
     return (
       <div className="flex h-72 flex-col items-center justify-center gap-3 p-8 text-center">
         <AlertCircle className="h-8 w-8 text-amber-500" />
         <div className="text-sm font-semibold text-foreground">Option chain not available for {symbol}</div>
         <p className="max-w-md text-xs text-muted-foreground">
-          The provider did not return this chain. Select another expiry or instrument. No prices are generated.
+          {error instanceof Error?error.message:"The provider did not return this chain. Select another expiry or instrument. No prices are generated."}
         </p>
+        <button className="rt-secondary" disabled={isValidating||clock<refreshAfter} onClick={refresh}>{isValidating?"Loading…":clock<refreshAfter?"Retry in "+Math.ceil((refreshAfter-clock)/1000)+"s":"Retry snapshot"}</button>
         {expiries.length>0&&<select aria-label="Select expiry" value={expiry} onChange={e=>setExpiry(e.target.value)} className="btn">{expiries.map(e=><option key={e} value={e}>{e}</option>)}</select>}
       </div>
     )
@@ -246,6 +254,7 @@ export function OptionChain({
 
   return (
     <div className="p-6 space-y-6">
+      {insights&&<div className="fo-refresh"><span className="rt-muted">{chain.timestamp?"Snapshot received "+new Date(chain.timestamp).toLocaleString():"Snapshot time unavailable"}{error?" · refresh failed; previous snapshot":" · may be delayed"}</span><button className="rt-secondary" onClick={refresh} disabled={isValidating||clock<refreshAfter}>{isValidating?"Refreshing…":clock<refreshAfter?"Refresh in "+Math.ceil((refreshAfter-clock)/1000)+"s":"Refresh snapshot"}</button></div>}
       {/* Top Stat Cards */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard
@@ -382,6 +391,7 @@ export function OptionChain({
         </div>
       )}
 
+      {insights&&<DerivativesInsights chain={chain}/>}
       {/* Control Bar: Expiry Tabs, View Toggle (Matrix / Ladder), Model Toggle, and Range Selector */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Expiry Selector Tabs */}

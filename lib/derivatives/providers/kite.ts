@@ -150,7 +150,7 @@ export class KiteConnectOptionsProvider implements IDerivativeProvider {
           close: rawQuote.ohlc?.close ?? null,
           volume: rawQuote.volume ?? null,
           openInterest: rawQuote.oi ?? null,
-          openInterestChange: rawQuote.oi_day_high ? (rawQuote.oi ?? 0) - (rawQuote.oi_day_low ?? 0) : null,
+          openInterestChange: null, // Intraday high/low OI is not previous-session OI.
           iv: null, // Kite raw quote does not include Greeks; can be calculated via Black-Scholes if requested
           delta: null,
           gamma: null,

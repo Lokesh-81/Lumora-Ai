@@ -7,7 +7,7 @@ import { authClient } from "@/lib/auth-client"
 import { LumoraMark } from "@/components/lumora-mark"
 
 const SECTIONS=[
-  {label:"Workspace",items:[{href:"/dashboard",label:"Overview",icon:LayoutDashboard},{href:"/markets",label:"Markets",icon:LineChart},{href:"/chat",label:"AI Research",icon:MessageSquare},{href:"/options-analysis/terminal",label:"Options",icon:BarChart3},{href:"/trade-planner",label:"Trade Planner",icon:Target},{href:"/market-tools",label:"Research Tools",icon:BarChart3}]},
+  {label:"Workspace",items:[{href:"/dashboard",label:"Overview",icon:LayoutDashboard},{href:"/markets",label:"Markets",icon:LineChart},{href:"/chat",label:"AI Research",icon:MessageSquare},{href:"/options-analysis/terminal",label:"F&O Dashboard",icon:BarChart3},{href:"/market-news",label:"Stock News",icon:LineChart},{href:"/trade-planner",label:"Trade Planner",icon:Target},{href:"/market-tools",label:"Research Tools",icon:BarChart3}]},
   {label:"My research",items:[{href:"/watchlist",label:"Watchlist",icon:Eye},{href:"/portfolio",label:"Portfolio",icon:Briefcase},{href:"/compare",label:"Compare",icon:BarChart3},{href:"/saved-analysis",label:"Saved Analysis",icon:Bookmark},{href:"/activity",label:"Activity",icon:Activity}]},
   {label:"Settings",items:[{href:"/notifications",label:"Notifications",icon:Bell},{href:"/price-alerts",label:"Price Alerts",icon:Bell},{href:"/profile",label:"Profile",icon:User}]}
 ]

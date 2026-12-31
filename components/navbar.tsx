@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import {
   ArrowUpRight, ChevronDown, Menu, Search, X, ChartNoAxesCombined,
   Globe, ChartLine, Brain, MessageSquare, Bookmark, Layers,
-  GitCompare, ClipboardList, Star, Briefcase,
+  GitCompare, ClipboardList, Star, Briefcase, Newspaper,
   type LucideIcon,
 } from "lucide-react"
 import { AccountMenu } from "./auth/account-menu"
@@ -31,12 +31,13 @@ const GROUPS: readonly NavGroup[] = [
     featured: { label: "AI stock analysis", href: "/ai-stock-analysis", description: "Understand fundamentals, technicals and market context with AI.", icon: Brain },
     links: [
       { label: "AI research chat", href: "/chat", description: "Ask questions about stocks and markets", icon: MessageSquare },
+      { label: "Stock news", href: "/market-news", description: "Company headlines, topics and on-demand AI sentiment", icon: Newspaper },
       { label: "Saved analysis", href: "/saved-analysis", description: "Revisit your research", icon: Bookmark },
     ],
   },
   {
     id: "tools", label: "Tools",
-    featured: { label: "Options terminal", href: "/options-analysis/terminal", description: "Expiries, option chains, Greeks and payoff analysis.", icon: Layers },
+    featured: { label: "F&O dashboard", href: "/options-analysis/terminal", description: "Open interest, PCR, expiry, IV and option chains.", icon: Layers },
     links: [
       { label: "Research tools", href: "/market-tools", description: "Screener, heatmap, strategy builder and backtesting", icon: ChartLine },
       { label: "Compare", href: "/compare", description: "Compare instruments side by side", icon: GitCompare },

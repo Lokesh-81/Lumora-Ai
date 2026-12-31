@@ -1,135 +1,39 @@
 "use client"
-
-import { memo, useState, useEffect } from "react"
-import { useSession } from "@/lib/auth-client"
+import { memo,useState,useMemo,useEffect } from "react"
+import {useSession} from "@/lib/auth-client"
 import useSWR from "swr"
-import { Newspaper, ExternalLink, TrendingUp, TrendingDown, Minus, Loader2 } from "lucide-react"
-
-type Sentiment = "positive" | "negative" | "neutral"
-
-type NewsItem = {
-  title: string
-  publisher: string
-  link: string
-  publishedAt: number
-  sentiment: Sentiment
-  reason: string
+import {Newspaper,ExternalLink,RefreshCw} from "lucide-react"
+import type {NewsTopic} from "@/lib/news-intelligence"
+type Sentiment="positive"|"negative"|"neutral"
+type NewsItem={title:string;publisher:string;link:string;publishedAt:number;topic?:NewsTopic;sentiment:Sentiment;reason:string}
+type Result={items:NewsItem[];overall:Sentiment;summary?:string;analyzed?:boolean;receivedAt?:number;source?:string}
+const fetcher=async(url:string)=>{const r=await fetch(url);const data=await r.json();if(!r.ok)throw Error(data.error??"News unavailable.");return data as Result}
+const labels={positive:"Positive",negative:"Negative",neutral:"Neutral"}
+const topics=["Earnings","Corporate actions","Deals & partnerships","Regulation & legal","Product & operations","Other"]
+function NewsPanelContent({symbol,desk=false}:{symbol:string;desk?:boolean}){
+ const {data:session}=useSession()
+ const [analysis,setAnalysis]=useState<Result|null>(null),[analyzing,setAnalyzing]=useState(false),[failure,setFailure]=useState("")
+ const [query,setQuery]=useState(""),[publisher,setPublisher]=useState(""),[topic,setTopic]=useState(""),[days,setDays]=useState("7"),[sentiment,setSentiment]=useState(""),[refreshAfter,setRefreshAfter]=useState(0),[clock,setClock]=useState(0)
+ const {data:headlines,isLoading,isValidating,error,mutate}=useSWR<Result>("/api/news?symbol="+encodeURIComponent(symbol),fetcher,{revalidateOnFocus:false,revalidateOnReconnect:false,shouldRetryOnError:false,dedupingInterval:300000})
+ // Never attach sentiment to a different headline snapshot.
+ const data=analysis&&(!headlines||(analysis.receivedAt??0)>=(headlines.receivedAt??0))?analysis:headlines
+ const items=data?.items??[]
+ const publishers=useMemo(()=>[...new Set(items.map(n=>n.publisher))].sort(),[items])
+ const visible=items.filter(n=>!desk||((!query||[n.title,n.publisher].join(" ").toLowerCase().includes(query.trim().toLowerCase()))&&(!publisher||publisher===n.publisher)&&(!topic||topic===n.topic)&&(!sentiment||data?.analyzed&&n.sentiment===sentiment)&&(!days||n.publishedAt>=Date.now()-Number(days)*86400000)))
+ const counts={positive:items.filter(x=>x.sentiment==="positive").length,negative:items.filter(x=>x.sentiment==="negative").length,neutral:items.filter(x=>x.sentiment==="neutral").length}
+ useEffect(()=>{if(!refreshAfter)return;const t=setTimeout(()=>setClock(Date.now()),Math.max(0,refreshAfter-Date.now()));return ()=>clearTimeout(t)},[refreshAfter])
+ async function analyze(){if(analyzing||isValidating)return;setAnalyzing(true);setFailure("");try{const res=await fetch("/api/news",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol})});const j=await res.json();if(!res.ok)throw Error(j.error||"Analysis failed");setAnalysis(j)}catch(e){setFailure(e instanceof Error?e.message:"Analysis failed.")}finally{setAnalyzing(false)}}
+ function refresh(){if(analyzing||isValidating||Date.now()<refreshAfter)return;const now=Date.now();setClock(now);setRefreshAfter(now+300000);setAnalysis(null);setSentiment("");void mutate().catch(()=>{})}
+ return <section className={desk?"news-desk-panel":"p-5 sm:p-6"} aria-label="Company news and sentiment">
+  <div className="rt-line"><div><h2 className="text-lg font-heading font-bold">{desk?"Company headlines":"News & AI sentiment"}</h2><p className="rt-muted">{symbol} · {data?.source??"Yahoo Finance news search"}{data?.receivedAt?" · received "+new Date(data.receivedAt).toLocaleString():""}</p></div><button className="rt-secondary" disabled={analyzing||isLoading||isValidating||clock<refreshAfter} onClick={refresh}><RefreshCw size={14} aria-hidden/> {isValidating?"Loading…":clock<refreshAfter?"Refresh available in 5 min":"Refresh headlines"}</button></div>
+  {error&&<div role="alert" className="rt-notice">{data?"Refresh failed; showing previous snapshot. ": ""}{error instanceof Error?error.message:"News temporarily unavailable."}</div>}
+  {items.length>0&&<div className="news-insights"><div><span>Headlines returned</span><strong>{items.length}</strong></div><div><span>Publishers</span><strong>{publishers.length}</strong></div><div><span>AI sentiment</span><strong>{data?.analyzed?labels[data.overall]:"Not analyzed"}</strong></div></div>}
+  {items.length>0&&!data?.analyzed&&<div className="news-ai-action">{session?.user?.emailVerified?<button className="rt-primary" onClick={analyze} disabled={analyzing||isValidating}>{analyzing?"Analyzing…":"Analyze sentiment"}</button>:<a href="/sign-in" className="rt-secondary">Sign in for AI sentiment</a>}<p className="rt-muted">On request only · uses existing AI quota · based on headlines, not article contents</p></div>}
+  {failure&&<p role="alert" className="rt-notice">{failure}</p>}
+  {data?.analyzed&&<div className="rt-box news-summary"><h3 className="font-heading font-bold">AI headline summary</h3><p>{data.summary||"Summary unavailable."}</p><div className="news-sentiments">{Object.entries(counts).map(([k,v])=><span key={k} className={"news-tone "+k}>{labels[k as Sentiment]}: {v}</span>)}</div><p className="rt-muted">Headline sentiment is not a price forecast or a recommendation.</p></div>}
+  {desk&&items.length>0&&<div className="rt-filters news-filters"><label className="rt-field"><span>Search headlines</span><input placeholder="Search keywords" value={query} onChange={e=>setQuery(e.target.value.slice(0,100))}/></label><label className="rt-field"><span>Publisher</span><select value={publisher} onChange={e=>setPublisher(e.target.value)}><option value="">All publishers</option>{publishers.map(p=><option key={p}>{p}</option>)}</select></label><label className="rt-field"><span>Topic</span><select value={topic} onChange={e=>setTopic(e.target.value)}><option value="">All topics</option>{topics.map(t=><option key={t}>{t}</option>)}</select></label><label className="rt-field"><span>Publication date</span><select value={days} onChange={e=>setDays(e.target.value)}><option value="1">Past 24 hours</option><option value="7">Past 7 days</option><option value="30">Past 30 days</option><option value="">All returned articles</option></select></label>{data?.analyzed&&<label className="rt-field"><span>AI sentiment</span><select value={sentiment} onChange={e=>setSentiment(e.target.value)}><option value="">All</option>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>}<button type="button" className="rt-secondary" onClick={()=>{setQuery("");setPublisher("");setTopic("");setDays("");setSentiment("")}}>Clear filters</button></div>}
+  {isLoading&&!data?<div className="rt-empty" role="status">Loading published headlines…</div>:!items.length?<div className="rt-empty"><Newspaper size={26} aria-hidden className="mx-auto mb-3"/><strong>{error?"News temporarily unavailable":"No matching published headlines"}</strong><p className="rt-muted">No unrelated stories or estimated publication dates are substituted.</p></div>:<><p className="rt-muted">{visible.length} of {items.length} headlines · source-published time · topic labels use keyword rules</p><ul className="news-list">{visible.map(n=><li key={n.link}><a href={n.link} target="_blank" rel="noopener noreferrer"><div><div className="news-meta"><span>{n.publisher}</span><time dateTime={new Date(n.publishedAt).toISOString()}>{new Date(n.publishedAt).toLocaleString()}</time>{n.topic&&<span className="news-topic">{n.topic}</span>}{data?.analyzed&&<span className={"news-tone "+n.sentiment}>{labels[n.sentiment]}</span>}</div><strong>{n.title}</strong>{data?.analyzed&&n.reason&&<p className="rt-muted">{n.reason}</p>}</div><ExternalLink size={16} aria-hidden/></a></li>)}</ul>{!visible.length&&<p className="rt-empty">No headlines match these filters.</p>}</>}
+ </section>
 }
-
-const fetcher = (url: string) => fetch(url).then((r) => r.json())
-
-function relativeTime(ts: number) {
-  const diff = Date.now() - ts
-  const mins = Math.round(diff / 60000)
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.round(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  return `${Math.round(hrs / 24)}d ago`
-}
-
-const SENTIMENT: Record<Sentiment, { label: string; cls: string; Icon: typeof TrendingUp }> = {
-  positive: { label: "Positive", cls: "chip-pos", Icon: TrendingUp },
-  negative: { label: "Negative", cls: "chip-neg", Icon: TrendingDown },
-  neutral: { label: "Neutral", cls: "chip", Icon: Minus },
-}
-
-function NewsPanelBase({ symbol }: { symbol: string }) {
-  type Result={items:NewsItem[];overall:Sentiment;summary?:string;analyzed?:boolean}
-  const {data:session}=useSession()
-  const [analysis,setAnalysis]=useState<(Result & {symbol:string})|null>(null),[analyzing,setAnalyzing]=useState(false),[failure,setFailure]=useState("")
-  useEffect(()=>{setAnalysis(null);setFailure("")},[symbol])
-  const { data: headlines, isLoading } = useSWR<Result>(
-    `/api/news?symbol=${encodeURIComponent(symbol)}`,
-    fetcher,
-    { revalidateOnFocus: false, dedupingInterval: 60000 },
-  )
-
-  const data=analysis?.symbol===symbol?analysis:headlines
-  const items = data?.items ?? []
-  async function analyze(){setAnalyzing(true);setFailure("");try{const res=await fetch("/api/news",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol})});const j=await res.json();if(!res.ok)throw Error(j.error||"Analysis failed");setAnalysis({...j,symbol})}catch(e){setFailure(e instanceof Error?e.message:"Analysis failed.")}finally{setAnalyzing(false)}}
-  const overall = data?.overall ?? "neutral"
-  const OverallIcon = SENTIMENT[overall].Icon
-
-  return (
-    <div className="p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl border border-[var(--gold-line)]" style={{ background: "var(--gold-glow)", color: "var(--gold)" }}>
-            <Newspaper className="h-4 w-4" />
-          </span>
-          <div>
-            <h3 className="font-heading text-sm font-medium text-foreground">News &amp; AI Sentiment</h3>
-            <p className="text-xs text-muted-foreground">Recent published headlines. AI sentiment on demand.</p>
-          </div>
-        </div>
-        {items.length > 0 && data?.analyzed && (
-          <span className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${SENTIMENT[overall].cls}`}>
-            <OverallIcon className="h-3.5 w-3.5" />
-            {SENTIMENT[overall].label}
-          </span>
-        )}
-      </div>
-
-      {items.length>0&&!data?.analyzed&&<div className="mt-4 flex items-center gap-3">{session?.user?.emailVerified?<button className="cin-btn" disabled={analyzing} onClick={analyze}>{analyzing?"Analyzing…":"Analyze sentiment"}</button>:<a href="/sign-in" className="cin-btn">Sign in for AI sentiment</a>}<span className="text-xs text-muted-foreground">No AI analysis requested yet.</span></div>}{failure&&<p role="alert" className="mt-2 text-sm">{failure}</p>}
-      {data?.summary && <p className="mt-4 text-sm text-pretty text-muted-foreground">{data.summary}</p>}
-
-      <div className="mt-4">
-        {isLoading ? (
-          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" style={{ color: "var(--gold)" }} />
-            Fetching and analyzing headlines…
-          </div>
-        ) : items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--line-strong)] bg-foreground/[0.02] p-8 text-center">
-            <div className="mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gold/10 text-gold">
-              <Newspaper className="h-5 w-5" />
-            </div>
-            <p className="text-sm font-medium text-foreground">No Breaking News Available</p>
-            <p className="mt-1 text-xs text-muted-foreground max-w-sm">
-              No recent news articles detected for {symbol}. Sentiment is unavailable.
-            </p>
-          </div>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {items.map((n) => {
-              const s = SENTIMENT[n.sentiment]
-              const dotColor =
-                n.sentiment === "positive" ? "var(--pos)" : n.sentiment === "negative" ? "var(--neg)" : "var(--text-tertiary)"
-              return (
-                <li key={n.link}>
-                  <a
-                    href={n.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="glass group flex items-start justify-between gap-4 rounded-2xl px-4 py-3.5 transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--gold-line)]"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="inline-block h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: dotColor, boxShadow: `0 0 8px ${dotColor}` }}
-                        />
-                        {data?.analyzed&&<span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${s.cls}`}>
-                          <s.Icon className="h-3 w-3" />
-                          {s.label}
-                        </span>}
-                        <span className="truncate text-[11px] text-muted-foreground">
-                          {n.publisher} · {relativeTime(n.publishedAt)}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-pretty text-sm text-foreground group-hover:text-foreground">{n.title}</p>
-                      {n.reason && <p className="mt-0.5 text-xs text-muted-foreground/70">{n.reason}</p>}
-                    </div>
-                    <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
-    </div>
-  )
-}
-
-export const NewsPanel = memo(NewsPanelBase)
+function NewsPanelBase(props:{symbol:string;desk?:boolean}){return <NewsPanelContent key={props.symbol} {...props}/>}
+export const NewsPanel=memo(NewsPanelBase)

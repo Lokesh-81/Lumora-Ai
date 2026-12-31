@@ -997,3 +997,8 @@ Open `/market-tools` for screener, sector heatmap, a six-leg expiry-payoff build
 The branded `/errors/403` and `/errors/429` responses have actual HTTP statuses. API callers still receive JSON failures and UI status notices. A Vercel firewall denial occurs before the application, so its native blocking page remains intact.
 
 The service worker stores only the static offline notice. It does not cache account pages, quotes, API responses or private data. Installation is offered by compatible browsers from Research Tools.
+
+### Research terminal and news desk
+- The options terminal displays open interest by strike, put/call OI ratio, max-pain strikes, ATM implied volatility and successive compatible snapshot changes. Aggregates require complete paired OI across returned strikes; structure-only or missing data stays unavailable. The expiry countdown uses the exchange's calendar date, not a market-close prediction.
+- Market News uses relevant, publisher-linked, source-timestamped headlines; topic filters are keyword classifications. AI sentiment is requested explicitly by a verified user, uses existing quota, validates coverage and caches identical analyses. Headline sentiment is not trading advice.
+- News and options reuse cached public snapshots (five minutes and 60 seconds, respectively), with bounded upstream timeouts, manual refresh and in-flight request coalescing. No new polling, credentials, schema changes or paid integration are required. Live availability still depends on the configured providers.

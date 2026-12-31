@@ -171,3 +171,17 @@ export const activityLog = pgTable("activity_log", {
   href: text("href"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 })
+
+export const priceAlert = pgTable("price_alert", {
+  id: serial("id").primaryKey(),
+  userId: text("userId").notNull().references(()=>user.id,{onDelete:"cascade"}),
+  symbol: text("symbol").notNull(),
+  currency: text("currency").notNull(),
+  direction: text("direction").notNull(),
+  target: numeric("target").notNull(),
+  emailEnabled:boolean("emailEnabled").notNull().default(false),
+  triggeredAt:timestamp("triggeredAt"),
+  checkedAt:timestamp("checkedAt"),
+  emailState:text("emailState").notNull().default("not-sent"),
+  createdAt:timestamp("createdAt").notNull().defaultNow(),
+})

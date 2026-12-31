@@ -3,7 +3,7 @@
 import { db } from "@/lib/db"
 import { portfolioHolding, watchlistItem } from "@/lib/db/schema"
 import { getUserId } from "@/lib/session"
-import { and, desc, eq } from "drizzle-orm"
+import { and, desc, eq, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { logActivity } from "@/app/actions/activity"
 
@@ -27,14 +27,17 @@ export async function addHolding(input: {
 }) {
   const userId = await getUserId()
   const symbol = input.symbol.trim().toUpperCase()
-  if (!symbol) throw new Error("Symbol is required")
-  if (!Number.isFinite(input.quantity) || input.quantity <= 0)
+  if (!/^[A-Z0-9^_.=:/ &+()-]{1,100}$/.test(symbol)) throw new Error("Invalid symbol")
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1e12)
     throw new Error("Quantity must be greater than 0")
-  if (!Number.isFinite(input.avgPrice) || input.avgPrice < 0)
+  if (!Number.isFinite(input.avgPrice) || input.avgPrice < 0 || input.avgPrice > 1e12)
     throw new Error("Average price must be 0 or greater")
 
+  if (input.name && input.name.length>150) throw Error("Invalid name")
+  await db.transaction(async tx=>{
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`)
   // Merge into an existing holding for the same symbol (weighted average).
-  const existing = await db
+  const existing = await tx
     .select()
     .from(portfolioHolding)
     .where(
@@ -50,11 +53,12 @@ export async function addHolding(input: {
     const prevQty = Number(prev.quantity)
     const prevPrice = Number(prev.avgPrice)
     const newQty = prevQty + input.quantity
+    if(newQty>1e12)throw Error("Holding quantity limit reached")
     const newAvg =
       newQty > 0
         ? (prevQty * prevPrice + input.quantity * input.avgPrice) / newQty
         : input.avgPrice
-    await db
+    await tx
       .update(portfolioHolding)
       .set({
         quantity: String(newQty),
@@ -65,7 +69,9 @@ export async function addHolding(input: {
       })
       .where(and(eq(portfolioHolding.id, prev.id),eq(portfolioHolding.userId,userId)))
   } else {
-    await db.insert(portfolioHolding).values({
+    const [count]=await tx.select({count:sql<number>`count(*)::int`}).from(portfolioHolding).where(eq(portfolioHolding.userId,userId))
+    if(count.count>=50)throw Error("Maximum 50 holdings. Remove one first.")
+    await tx.insert(portfolioHolding).values({
       userId,
       symbol,
       name: input.name ?? null,
@@ -74,6 +80,8 @@ export async function addHolding(input: {
       avgPrice: String(input.avgPrice),
     })
   }
+
+  })
 
   revalidatePath("/portfolio")
   revalidatePath("/dashboard")

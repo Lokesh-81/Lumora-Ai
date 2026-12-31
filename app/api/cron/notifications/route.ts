@@ -5,6 +5,7 @@ import { NextResponse } from "next/server"
 import { processIntelligentStockNotifications, processWhatsNewForUser } from "@/lib/notifications/stock-digest"
 import { db } from "@/lib/db"
 import { user } from "@/lib/db/schema"
+import { processPriceAlerts } from "@/lib/notifications/price-alerts"
 import { eq } from "drizzle-orm"
 
 export const runtime = "nodejs"
@@ -61,6 +62,9 @@ async function handleCron(req: Request) {
   try {
     const startTime = Date.now()
 
+    if (action === "price-alerts") {
+      return NextResponse.json({success:true,action,summary:await processPriceAlerts()})
+    }
     if (action === "whats-new") {
       const allUsers = await db.select({ id: user.id }).from(user).where(eq(user.emailVerified, true))
       let sentCount = 0

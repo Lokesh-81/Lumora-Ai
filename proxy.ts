@@ -22,6 +22,6 @@ export const config = {
     "/reset-password/:path*", "/verify-email/:path*", "/dashboard/:path*",
     "/admin/:path*", "/chat/:path*", "/compare/:path*", "/portfolio/:path*",
     "/profile/:path*", "/saved-analysis/:path*", "/activity/:path*",
-    "/notifications/:path*", "/trade-planner/:path*", "/watchlist/:path*",
+    "/notifications/:path*", "/price-alerts/:path*", "/trade-planner/:path*", "/watchlist/:path*",
   ],
 }

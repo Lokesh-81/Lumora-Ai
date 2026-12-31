@@ -982,3 +982,18 @@ purposes.
 <div align="center">
   <sub>Engineered by the Lumora AI Research & Engineering Team. Built with Next.js, TypeScript, and Google Gemini.</sub>
 </div>
+
+## Research workspace (local changes)
+
+Open `/market-tools` for screener, sector heatmap, a six-leg expiry-payoff builder, historical SMA backtests, earnings/dividend calendar, AI comparison and research PDF export. Snapshot requests are limited to two fixed ten-stock universes, cached for five minutes; RSI uses daily history. The economic calendar uses the official US BLS ICS feed, cached for six hours, with links to other official publishers. Missing fields are shown as unavailable. AI operations use the existing verified-user and distributed quota checks; no automatic AI requests. Portfolio valuations and allocations are separate by native quote currency and can be exported to CSV.
+
+### Activate price alerts
+
+1. Back up the current PostgreSQL database and apply the existing migration chain, including `drizzle/0008_price_alerts.sql`, using `npm run db:migrate` in an authorized deployment environment with `DATABASE_URL` configured. No migration runs on a request or automatically at build time.
+2. Use the existing production SMTP configuration and check a test delivery from the deployment. Users create alerts for their own verified accounts and opt into email per alert. Existing profile preferences can turn email off.
+3. Configure the trusted scheduler to call `GET /api/cron/notifications?action=price-alerts` with the existing `Authorization: Bearer <CRON_SECRET>` header. Do not log or place the secret in a URL; do not change the existing firewall rule. The shared cron lock cools down for 90 seconds across notification jobs. Schedule at a suitable interval for the plan, separately from the digest job.
+4. Each run checks at most five pending alerts, rotating using last-checked time. Quote timestamps must be after alert creation. Trigger and in-app notification are committed atomically; mail delivery is best-effort and its actual status is displayed. This is delayed/scheduled threshold monitoring, not a real-time order or guarantee. No cron schedule, production DB migration, or SMTP delivery has been performed as part of local development.
+
+The branded `/errors/403` and `/errors/429` responses have actual HTTP statuses. API callers still receive JSON failures and UI status notices. A Vercel firewall denial occurs before the application, so its native blocking page remains intact.
+
+The service worker stores only the static offline notice. It does not cache account pages, quotes, API responses or private data. Installation is offered by compatible browsers from Research Tools.

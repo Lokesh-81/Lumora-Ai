@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react"
 import {crossesCspBoundary} from "@/components/security-boundary"
 import {useRouter} from "next/navigation"
 import {Search,ArrowUpRight,X} from "lucide-react"
-const pages=[["Markets","/markets"],["AI Analysis","/ai-stock-analysis"],["AI Research","/chat"],["Options terminal","/options-analysis/terminal"],["Watchlist","/watchlist"],["Portfolio","/portfolio"],["Trade planner","/trade-planner"],["How to use","/#how"],["Profile","/profile"],["FAQ","/faq"]]
+const pages=[["Markets","/markets"],["Stock screener","/market-tools/screener"],["Sector heatmap","/market-tools/heatmap"],["Strategy builder","/market-tools/strategy"],["Backtesting","/market-tools/backtest"],["Calendar","/market-tools/calendar"],["AI comparison","/market-tools/compare"],["Research PDF","/market-tools/reports"],["Price alerts","/price-alerts"],["AI Analysis","/ai-stock-analysis"],["AI Research","/chat"],["Options terminal","/options-analysis/terminal"],["Watchlist","/watchlist"],["Portfolio","/portfolio"],["Trade planner","/trade-planner"],["How to use","/#how"],["Profile","/profile"],["FAQ","/faq"]]
 export function CommandPalette(){
  const [open,setOpen]=useState(false),[query,setQuery]=useState(""),input=useRef<HTMLInputElement>(null),dialog=useRef<HTMLDialogElement>(null),router=useRouter()
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setOpen(v=>!v)}};const show=()=>{setQuery("");setOpen(true)};document.addEventListener("keydown",key);window.addEventListener("lumora:open-search",show);return()=>{document.removeEventListener("keydown",key);window.removeEventListener("lumora:open-search",show)}},[])

@@ -349,7 +349,7 @@ export function DashboardClient({
             <p className="meta">Portfolio Value</p>
             <p className="stat-number mt-2 text-[clamp(2.5rem,5vw,3.6rem)] text-[var(--gold)]">
               {hasPortfolio
-                ? <Counter value={portfolio.value} decimals={2} prefix="$" delay={0.2} />
+                ? <Counter value={portfolio.value} decimals={2} prefix={(portfolio.currency??"")+" "} delay={0.2} />
                 : "—"}
             </p>
             <p className={`mt-2 flex items-center justify-end gap-1.5 font-mono text-sm ${hasPortfolio ? (portfolio.returnsPercent >= 0 ? "text-[var(--pos)]" : "text-[var(--neg)]") : "text-[var(--text-tertiary)]"}`}>
@@ -374,7 +374,7 @@ export function DashboardClient({
 
       {/* KPI ROW */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi label="Portfolio Value" value={hasPortfolio ? `$${portfolio.value.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "—"} delay={0.05} />
+        <Kpi label="Portfolio Value" value={hasPortfolio ? `${portfolio.currency??""} ${portfolio.value.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : (portfolio.holdingsCount>0?"View holdings":"—")} delay={0.05} />
         <Kpi label="Total Return" value={hasPortfolio ? `${portfolio.returnsPercent >= 0 ? "+" : ""}${portfolio.returnsPercent.toFixed(2)}%` : "—"} trend={hasPortfolio ? (portfolio.returnsPercent >= 0 ? "up" : "down") : undefined} delay={0.1} />
         <Kpi label="Watching" value={String(watchlist.length)} delay={0.15} />
         <Kpi label="AI Analyses" value={String(analyses.length)} delay={0.2} />

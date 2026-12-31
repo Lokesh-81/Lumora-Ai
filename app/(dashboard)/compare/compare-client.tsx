@@ -7,7 +7,7 @@ import { Search, TrendingUp, TrendingDown, BarChart3, ArrowUpRight, ArrowDownRig
 import { logActivity } from "@/app/actions/activity"
 
 type Quote = {
-  symbol: string; name: string; price: number; change: number; changePercent: number
+  symbol: string; name: string; currency:string; price: number; change: number; changePercent: number
   previousClose: number; marketCap?: number; trailingPE?: number; eps?: number
   fiftyTwoWeekHigh?: number; fiftyTwoWeekLow?: number; volume?: number
 }
@@ -23,7 +23,7 @@ function fmtNum(n?: number) {
   if (Math.abs(n) >= 1e3) return `${(n / 1e3).toFixed(2)}K`
   return n.toLocaleString("en-US")
 }
-function fmtPrice(n: number) { return `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}` }
+function fmtPrice(n:number,currency:string){return currency+" "+n.toLocaleString("en-IN",{maximumFractionDigits:2})}
 
 function Sparkline({ candles, positive }: { candles: Candle[]; positive: boolean }) {
   if (!candles || candles.length < 2) return <div className="h-10" />
@@ -50,6 +50,10 @@ export function CompareClient() {
   const [activeBox, setActiveBox] = useState<"a" | "b" | null>(null)
   const [loading, setLoading] = useState<"a" | "b" | null>(null)
   const comparedRef = useRef<string>("")
+  const searchTimer=useRef<ReturnType<typeof setTimeout>|null>(null)
+  const searchController=useRef<AbortController|null>(null)
+  const [error,setError]=useState("")
+  useEffect(()=>()=>{if(searchTimer.current)clearTimeout(searchTimer.current);searchController.current?.abort()},[])
 
   useEffect(() => {
     if (a.quote && b.quote) {
@@ -65,50 +69,41 @@ export function CompareClient() {
     const s = sym.trim().toUpperCase()
     if (!s) return
     setLoading(box)
+    setError("")
     try {
       const [qRes, cRes] = await Promise.all([
         fetch(`/api/quote?symbols=${encodeURIComponent(s)}`),
         fetch(`/api/chart?symbol=${encodeURIComponent(s)}&range=1mo`),
       ])
       const qData = await qRes.json()
-      const q: Quote | undefined = qData.quotes?.find((x: Quote) => x.symbol === s)
+      const q: Quote | undefined = qData.quotes?.[0]
+      if(!qRes.ok||!q||q.price<=0)throw Error("Market data unavailable for "+s)
       let candles: Candle[] = []
       try { const cData = await cRes.json(); candles = cData.candles ?? [] } catch {}
-      if (box === "a") setA({ symbol: s, quote: q ?? null, candles })
-      else setB({ symbol: s, quote: q ?? null, candles })
-    } finally { setLoading(null) }
+      if (box === "a") setA({ symbol: q.symbol, quote: q, candles })
+      else setB({ symbol: q.symbol, quote: q, candles })
+    } catch(e){setError((e as Error).message)} finally { setLoading(null) }
   }
 
-  async function fetchSuggestions(input: string) {
-    if (!input.trim()) { setSuggestions([]); return }
-    const res = await fetch(`/api/search?q=${encodeURIComponent(input.trim())}`)
-    const data = await res.json()
-    setSuggestions((data?.results || []).slice(0, 6))
+  function fetchSuggestions(input:string){
+    if(searchTimer.current)clearTimeout(searchTimer.current)
+    searchController.current?.abort()
+    if(input.trim().length<2){setSuggestions([]);return}
+    searchTimer.current=setTimeout(async()=>{const controller=new AbortController();searchController.current=controller;try{const res=await fetch("/api/search?q="+encodeURIComponent(input.trim()),{signal:controller.signal});if(!res.ok)return;const data=await res.json();if(!controller.signal.aborted)setSuggestions((data.results??[]).slice(0,6))}catch{}},300)
   }
 
   const metrics: { label: string; get: (q: Quote) => string; raw: (q: Quote) => number }[] = [
-    { label: "Current Price", get: (q) => fmtPrice(q.price), raw: (q) => q.price },
+    { label: "Current Price", get: (q) => fmtPrice(q.price,q.currency), raw: (q) => q.price },
     { label: "Change %", get: (q) => `${q.changePercent >= 0 ? "+" : ""}${q.changePercent.toFixed(2)}%`, raw: (q) => q.changePercent },
-    { label: "Market Cap", get: (q) => fmtNum(q.marketCap), raw: (q) => q.marketCap ?? -Infinity },
+    { label: "Market Cap", get: (q) => q.marketCap==null?"n/a":q.currency+" "+fmtNum(q.marketCap), raw: (q) => q.marketCap ?? -Infinity },
     { label: "P/E", get: (q) => (q.trailingPE != null ? q.trailingPE.toFixed(1) : "n/a"), raw: (q) => q.trailingPE ?? -Infinity },
-    { label: "EPS", get: (q) => (q.eps != null ? `$${q.eps.toFixed(2)}` : "n/a"), raw: (q) => q.eps ?? -Infinity },
-    { label: "52W High", get: (q) => (q.fiftyTwoWeekHigh != null ? fmtPrice(q.fiftyTwoWeekHigh) : "n/a"), raw: (q) => q.fiftyTwoWeekHigh ?? -Infinity },
-    { label: "52W Low", get: (q) => (q.fiftyTwoWeekLow != null ? fmtPrice(q.fiftyTwoWeekLow) : "n/a"), raw: (q) => q.fiftyTwoWeekLow ?? -Infinity },
+    { label: "EPS", get: (q) => (q.eps != null ? fmtPrice(q.eps,q.currency) : "n/a"), raw: (q) => q.eps ?? -Infinity },
+    { label: "52W High", get: (q) => (q.fiftyTwoWeekHigh != null ? fmtPrice(q.fiftyTwoWeekHigh,q.currency) : "n/a"), raw: (q) => q.fiftyTwoWeekHigh ?? -Infinity },
+    { label: "52W Low", get: (q) => (q.fiftyTwoWeekLow != null ? fmtPrice(q.fiftyTwoWeekLow,q.currency) : "n/a"), raw: (q) => q.fiftyTwoWeekLow ?? -Infinity },
     { label: "Volume", get: (q) => fmtNum(q.volume), raw: (q) => q.volume ?? -Infinity },
   ]
 
-  const rows = (() => {
-    if (!a.quote || !b.quote) return []
-    return metrics.map((m) => {
-      const av = m.raw(a.quote!)
-      const bv = m.raw(b.quote!)
-      const winner: "a" | "b" | null = av === bv ? null : av > bv ? "a" : "b"
-      return { label: m.label, a: m.get(a.quote!), b: m.get(b.quote!), winner }
-    })
-  })()
-
-  const aWins = rows.filter((r) => r.winner === "a").length
-  const bWins = rows.filter((r) => r.winner === "b").length
+  const rows=a.quote&&b.quote?metrics.map(m=>({label:m.label,a:m.get(a.quote!),b:m.get(b.quote!)})):[]
 
   return (
     <div className="p-6 lg:p-8">
@@ -118,7 +113,7 @@ export function CompareClient() {
         <div className="glow-page relative">
           <p className="subheading"><span className="dot-gold" /> Compare</p>
           <h1 className="heading mt-2 text-[var(--text-primary)]">Side-by-Side Analysis</h1>
-          <p className="body mt-3 max-w-md">Pit any two symbols against each other with live market data.</p>
+          <p className="body mt-3 max-w-md">Compare reported figures side by side; a higher value does not necessarily mean a better investment.</p>
         </div>
       </motion.div>
 
@@ -140,7 +135,8 @@ export function CompareClient() {
                     setActiveBox(box)
                     fetchSuggestions(v)
                   }}
-                  onFocus={() => { setActiveBox(box); if (side.symbol) fetchSuggestions(side.symbol) }}
+                  onKeyDown={e=>{if(e.key==="Enter"){setActiveBox(null);void loadQuote(side.symbol,box)}}}
+                  onFocus={()=> { setActiveBox(box); if (side.symbol) fetchSuggestions(side.symbol) }}
                   placeholder={`Search symbol ${i + 1}...`}
                   className="flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--text-tertiary)]"
                 />
@@ -174,6 +170,7 @@ export function CompareClient() {
         })}
       </div>
 
+      {error&&<div className="rt-notice" role="alert">{error}</div>}
       {a.quote && b.quote ? (
         <>
           {/* Verdict banner */}
@@ -185,18 +182,14 @@ export function CompareClient() {
                   <div className="flex items-center gap-3">
                     <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--panel-2)]"><BarChart3 className="h-5 w-5 text-[var(--gold)]" /></span>
                     <div>
-                      <p className="meta">Verdict</p>
+                      <p className="meta">Quote comparison</p>
                       <p className="body">
-                        <strong className="text-[var(--gold)]">{a.symbol}</strong> {fmtPrice(a.quote.price)} ({a.quote.changePercent >= 0 ? "+" : ""}{a.quote.changePercent.toFixed(2)}%) vs{" "}
-                        <strong className="text-[var(--gold)]">{b.symbol}</strong> {fmtPrice(b.quote.price)} ({b.quote.changePercent >= 0 ? "+" : ""}{b.quote.changePercent.toFixed(2)}%).
+                        <strong className="text-[var(--gold)]">{a.symbol}</strong> {fmtPrice(a.quote.price,a.quote.currency)} ({a.quote.changePercent >= 0 ? "+" : ""}{a.quote.changePercent.toFixed(2)}%) vs{" "}
+                        <strong className="text-[var(--gold)]">{b.symbol}</strong> {fmtPrice(b.quote.price,b.quote.currency)} ({b.quote.changePercent >= 0 ? "+" : ""}{b.quote.changePercent.toFixed(2)}%).
                       </p>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-3 font-mono text-sm">
-                    <span className={`rounded-xl px-3 py-2 ${aWins >= bWins ? "bg-[var(--gold-glow)] text-[var(--gold)]" : "bg-[var(--panel-2)] text-[var(--text-tertiary)]"}`}>{a.symbol} {aWins}</span>
-                    <span className="text-[var(--text-tertiary)]">—</span>
-                    <span className={`rounded-xl px-3 py-2 ${bWins > aWins ? "bg-[var(--gold-glow)] text-[var(--gold)]" : "bg-[var(--panel-2)] text-[var(--text-tertiary)]"}`}>{bWins} {b.symbol}</span>
-                  </div>
+                  <Link className="rt-primary" prefetch={false} href="/market-tools/compare">AI comparison</Link>
                 </div>
               </div>
             </div>
@@ -211,26 +204,7 @@ export function CompareClient() {
                 <p className="text-center font-mono text-xs uppercase tracking-[0.12em] text-[var(--text-tertiary)]">{b.symbol}</p>
               </div>
               <div className="space-y-4">
-                {rows.map((row) => (
-                  <div key={row.label}>
-                    <div className="mb-2 grid grid-cols-3 items-center gap-3 text-xs">
-                      <span className={`text-right font-mono tabular-nums ${row.winner === "a" ? "font-semibold text-[var(--text-primary)]" : "text-[var(--text-tertiary)]"}`}>{row.a}</span>
-                      <span className="text-center meta">{row.label}</span>
-                      <span className={`font-mono tabular-nums ${row.winner === "b" ? "font-semibold text-[var(--text-primary)]" : "text-[var(--text-tertiary)]"}`}>{row.b}</span>
-                    </div>
-                    <div className="relative flex h-2 items-center gap-1">
-                      <div className="flex-1">
-                        <motion.div initial={{ width: 0 }} whileInView={{ width: row.winner === "a" ? "100%" : "40%" }} viewport={{ once: true }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                          className={`h-full rounded-l-full ${row.winner === "a" ? "bg-[var(--gold)]" : "bg-[var(--line-strong)]"}`} />
-                      </div>
-                      <div className={`h-2 w-0.5 rounded-full ${row.winner !== null ? "bg-[var(--gold)]" : "bg-[var(--line-strong)]"}`} />
-                      <div className="flex-1">
-                        <motion.div initial={{ width: 0 }} whileInView={{ width: row.winner === "b" ? "100%" : "40%" }} viewport={{ once: true }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                          className={`ml-auto h-full rounded-r-full ${row.winner === "b" ? "bg-[var(--gold)]" : "bg-[var(--line-strong)]"}`} />
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                {rows.map(row=><div key={row.label} className="grid grid-cols-3 items-center gap-3 text-xs border-b border-[var(--line)] pb-3"><span className="text-right font-mono tabular-nums text-[var(--text-primary)]">{row.a}</span><span className="text-center meta">{row.label}</span><span className="font-mono tabular-nums text-[var(--text-primary)]">{row.b}</span></div>)}
               </div>
             </div>
           </motion.div>
@@ -255,10 +229,10 @@ export function CompareClient() {
                   </div>
                   <Sparkline candles={side.candles} positive={side.quote!.changePercent >= 0} />
                   <div className="mt-4 grid grid-cols-3 gap-3 rounded-2xl bg-[var(--panel)] p-3">
-                    <div className="text-center"><p className="meta">Price</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{fmtPrice(side.quote!.price)}</p></div>
+                    <div className="text-center"><p className="meta">Price</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{fmtPrice(side.quote!.price,side.quote!.currency)}</p></div>
                     <div className="text-center"><p className="meta">Change</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{side.quote!.change >= 0 ? "+" : ""}{side.quote!.change.toFixed(2)}</p></div>
-                    <div className="text-center"><p className="meta">Prev</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{fmtPrice(side.quote!.previousClose)}</p></div>
-                    <div className="text-center"><p className="meta">Mkt Cap</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{fmtNum(side.quote!.marketCap)}</p></div>
+                    <div className="text-center"><p className="meta">Prev</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{fmtPrice(side.quote!.previousClose,side.quote!.currency)}</p></div>
+                    <div className="text-center"><p className="meta">Mkt Cap</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{side.quote!.marketCap==null?"n/a":side.quote!.currency+" "+fmtNum(side.quote!.marketCap)}</p></div>
                     <div className="text-center"><p className="meta">P/E</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{side.quote!.trailingPE != null ? side.quote!.trailingPE.toFixed(1) : "n/a"}</p></div>
                     <div className="text-center"><p className="meta">Vol</p><p className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{fmtNum(side.quote!.volume)}</p></div>
                   </div>

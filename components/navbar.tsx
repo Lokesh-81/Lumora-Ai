@@ -38,6 +38,7 @@ const GROUPS: readonly NavGroup[] = [
     id: "tools", label: "Tools",
     featured: { label: "Options terminal", href: "/options-analysis/terminal", description: "Expiries, option chains, Greeks and payoff analysis.", icon: Layers },
     links: [
+      { label: "Research tools", href: "/market-tools", description: "Screener, heatmap, strategy builder and backtesting", icon: ChartLine },
       { label: "Compare", href: "/compare", description: "Compare instruments side by side", icon: GitCompare },
       { label: "Trade planner", href: "/trade-planner", description: "Organize your trading setups", icon: ClipboardList },
       { label: "Watchlist", href: "/watchlist", description: "Keep track of selected instruments", icon: Star },

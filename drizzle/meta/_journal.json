@@ -57,6 +57,13 @@
       "when": 1784560000001,
       "tag": "0007_ensure_chat_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798675200000,
+      "tag": "0008_price_alerts",
+      "breakpoints": true
     }
   ]
 }

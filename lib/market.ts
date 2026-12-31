@@ -52,6 +52,9 @@ export type Quote = {
   logoUrl?: string
   website?: string
   nextEventAt?: number
+  earningsAt?: number
+  dividendAt?: number
+  marketTime?: number
   updatedAt: number
   derivativeInfo?: {
     isDerivative: boolean
@@ -328,21 +331,31 @@ export function resolveSymbol(input: string): string {
 
 let crumbCache: { crumb: string; cookie: string; at: number } | null = null
 
-async function getCrumb(): Promise<{ crumb: string; cookie: string } | null> {
+let crumbInFlight: Promise<{crumb:string;cookie:string}|null>|null=null
+let crumbFailedAt=0
+async function getCrumb(): Promise<{crumb:string;cookie:string}|null>{
+  if(crumbCache&&Date.now()-crumbCache.at<30*60_000)return {crumb:crumbCache.crumb,cookie:crumbCache.cookie}
+  if(crumbInFlight)return crumbInFlight
+  if(Date.now()-crumbFailedAt<60_000)return null
+  crumbInFlight=fetchCrumb().then(result=>{if(!result)crumbFailedAt=Date.now();return result}).finally(()=>{crumbInFlight=null})
+  return crumbInFlight
+}
+async function fetchCrumb(): Promise<{ crumb: string; cookie: string } | null> {
   if (crumbCache && Date.now() - crumbCache.at < 30 * 60 * 1000) {
     return { crumb: crumbCache.crumb, cookie: crumbCache.cookie }
   }
   try {
     const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-    const c1 = await fetch("https://fc.yahoo.com", { headers: { "User-Agent": ua } })
+    const c1 = await fetch("https://fc.yahoo.com", { headers: { "User-Agent": ua }, signal: AbortSignal.timeout(5000) })
     let cookie = c1.headers.get("set-cookie") ?? ""
     if (!cookie) {
-      const c2 = await fetch("https://finance.yahoo.com", { headers: { "User-Agent": ua } })
+      const c2 = await fetch("https://finance.yahoo.com", { headers: { "User-Agent": ua }, signal: AbortSignal.timeout(5000) })
       cookie = c2.headers.get("set-cookie") ?? ""
     }
     cookie = cookie.split(";")[0] ?? ""
     const res = await fetch("https://query1.finance.yahoo.com/v1/test/getcrumb", {
       headers: { "User-Agent": ua, Accept: "text/plain", ...(cookie ? { Cookie: cookie } : {}) },
+      signal:AbortSignal.timeout(5000),
     })
     const crumb = (await res.text()).trim()
     if (!crumb || crumb.includes("<")) return null
@@ -419,6 +432,7 @@ async function fetchChartMeta(symbol: string): Promise<Partial<Quote> | null> {
       fiftyTwoWeekLow: meta.fiftyTwoWeekLow ? Number(meta.fiftyTwoWeekLow) : undefined,
       timezone: meta.exchangeTimezoneName ? String(meta.exchangeTimezoneName) : undefined,
       nextEventAt,
+      marketTime: typeof meta.regularMarketTime==="number"&&meta.regularMarketTime>0?meta.regularMarketTime*1000:undefined,
     }
   } catch {
     return null
@@ -435,6 +449,7 @@ async function fetchQuoteV7(symbol: string): Promise<Partial<Quote> | null> {
     )}&crumb=${encodeURIComponent(auth.crumb)}`
     const res = await fetch(url, {
       headers: { "User-Agent": ua, Accept: "application/json", ...(auth.cookie ? { Cookie: auth.cookie } : {}) },
+      signal: AbortSignal.timeout(6000),
       next: { revalidate: 20 },
     })
     if (!res.ok) return null
@@ -442,6 +457,8 @@ async function fetchQuoteV7(symbol: string): Promise<Partial<Quote> | null> {
     const q = json?.quoteResponse?.result?.[0]
     if (!q) return null
     return {
+      earningsAt: Number.isFinite(q.earningsTimestamp) && q.earningsTimestamp > 0 ? q.earningsTimestamp * 1000 : undefined,
+      dividendAt: Number.isFinite(q.dividendDate) && q.dividendDate > 0 ? q.dividendDate * 1000 : undefined,
       marketCap: q.marketCap ? Number(q.marketCap) : undefined,
       trailingPE: q.trailingPE ? Number(q.trailingPE) : undefined,
       forwardPE: q.forwardPE ? Number(q.forwardPE) : undefined,
@@ -468,6 +485,7 @@ async function fetchProfile(symbol: string): Promise<Partial<Quote> | null> {
     )}?modules=${modules}${crumbQs}`
     const res = await fetch(url, {
       headers: { "User-Agent": ua, Accept: "application/json", ...(auth?.cookie ? { Cookie: auth.cookie } : {}) },
+      signal: AbortSignal.timeout(6000),
       next: { revalidate: 3600 },
     })
     if (!res.ok) return null
@@ -500,7 +518,7 @@ function domainFromWebsite(website?: string): string | undefined {
   }
 }
 
-export async function getQuote(symbol: string, opts?: { withFundamentals?: boolean }): Promise<Quote | null> {
+export async function getQuote(symbol: string, opts?: { withFundamentals?: boolean; withProfile?: boolean; skipAliasFallback?: boolean }): Promise<Quote | null> {
   const optParsed = parseOptionQuery(symbol)
   if (optParsed && optParsed.underlyingSymbol && optParsed.strike && optParsed.optionType) {
     const underlyingQuote = await getQuote(optParsed.underlyingSymbol, { withFundamentals: false })
@@ -589,20 +607,17 @@ export async function getQuote(symbol: string, opts?: { withFundamentals?: boole
   let meta = await fetchChartMeta(resolved)
 
   // Fallback: If initial symbol fails (e.g., bare ticker like L&T FINANCE), try finding alternative
-  if (!meta && !resolved.includes(".")) {
+  if (!meta && !resolved.includes(".") && !opts?.skipAliasFallback) {
     const altNs = `${resolved}.NS`
     meta = await fetchChartMeta(altNs)
     if (meta) resolved = altNs
   }
 
+  if (!meta || !meta.price || meta.price <= 0) return null
   const [v7, profile] = await Promise.all([
     withFundamentals ? fetchQuoteV7(resolved) : Promise.resolve(null),
-    withFundamentals ? fetchProfile(resolved) : Promise.resolve(null),
+    withFundamentals && opts?.withProfile!==false ? fetchProfile(resolved) : Promise.resolve(null),
   ])
-
-  if (!meta && !v7) {
-    return null
-  }
 
   const base = meta ?? {}
   const website = profile?.website
@@ -644,19 +659,22 @@ export async function getQuote(symbol: string, opts?: { withFundamentals?: boole
     website,
     logoUrl: domain ? `https://logo.clearbit.com/${domain}` : undefined,
     nextEventAt: base.nextEventAt,
+    marketTime: base.marketTime,
+    earningsAt: v7?.earningsAt,
+    dividendAt: v7?.dividendAt,
     updatedAt: Date.now(),
   }
 }
 
 export async function getQuotes(
   symbols: string[],
-  opts?: { withFundamentals?: boolean },
+  opts?: { withFundamentals?: boolean; withProfile?: boolean; skipAliasFallback?: boolean },
 ): Promise<Quote[]> {
   if (symbols.length === 0) return []
   // Summary/ticker surfaces only need price and movement. Callers must opt in
   // to the extra quote-statistics and company-profile requests when needed.
   const withFundamentals = opts?.withFundamentals ?? true
-  const results = await Promise.all(symbols.map((s) => getQuote(s, { withFundamentals })))
+  const results = await Promise.all(symbols.map((s) => getQuote(s, { ...opts, withFundamentals })))
   return results.filter((q): q is Quote => q !== null)
 }
 

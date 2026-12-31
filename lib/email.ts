@@ -938,3 +938,11 @@ export function getLastEmailLog(): Record<string, unknown> | null {
 
 
 
+
+export async function sendPriceAlertEmail(input:{email:string;name:string;symbol:string;price:number;currency:string;target:number;direction:string}){
+ const subject="Lumora price alert: "+input.symbol
+ const greeting=getDynamicGreeting(input.name), url=getAppBaseUrl()+"/price-alerts"
+ const text=`${input.symbol} reached your ${input.direction} threshold of ${input.target} ${input.currency}. Reported price: ${input.price} ${input.currency}. Check your alerts: ${url}\nDelayed market data; research only.`
+ const html=renderMasterEmailFrame({subject,greeting,logoUrl:getAppLogoUrl(),contentHtml:`<h2 style="color:#171916;font-size:26px">Your price alert triggered.</h2><p style="color:#373831;line-height:1.7">${escapeHtml(text)}</p><a href="${escapeHtml(url)}" style="display:block;background:#171916;color:#fffdf8;padding:14px;text-align:center;border-radius:5px">View price alerts</a>`})
+ return sendEmail({to:input.email,subject,text,html})
+}

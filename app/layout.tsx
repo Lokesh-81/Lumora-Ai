@@ -8,6 +8,7 @@ import "./globals.css"
 import "./cinematic.css"
 
 export const metadata: Metadata = {
+  manifest: "/manifest.json",
   metadataBase: new URL("https://www.lumoraai.in"),
   title: {
     default: "Lumora AI — AI Stock Analysis & Market Intelligence",
@@ -137,7 +138,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf8f2" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f8fa" },
     { media: "(prefers-color-scheme: dark)", color: "#080808" },
   ],
 }

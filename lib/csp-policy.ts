@@ -2,7 +2,7 @@
 const protectedSegments = new Set([
   "sign-in", "sign-up", "forgot-password", "reset-password", "verify-email",
   "dashboard", "admin", "chat", "compare", "portfolio", "profile",
-  "saved-analysis", "activity", "notifications", "trade-planner", "watchlist",
+  "saved-analysis", "activity", "notifications", "price-alerts", "trade-planner", "watchlist",
 ])
 
 export function isStrictDocumentPath(pathname: string): boolean {

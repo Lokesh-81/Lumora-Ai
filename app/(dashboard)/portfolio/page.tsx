@@ -16,8 +16,11 @@ export default async function PortfolioPage() {
   const summary = (await getPortfolioSummary(user.id).catch(() => null)) as PortfolioSummary | null
   return (
     <PortfolioClient
+      unavailable={!summary}
       holdings={(summary?.holdings || []) as PortfolioHoldingView[]}
       summary={{
+        currencies: summary?.currencies ?? [],
+        currency: summary?.currency ?? null,
         investment: summary?.investment ?? 0,
         value: summary?.value ?? 0,
         todayPnL: summary?.todayPnL ?? 0,

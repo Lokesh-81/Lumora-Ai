@@ -87,5 +87,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }))
 
-  return [...staticRoutes, ...contractRoutes]
+  return [...staticRoutes, ...["screener","heatmap","strategy","backtest","calendar","compare","reports"].map(tool=>({url:baseUrl+"/market-tools/"+tool,lastModified:new Date("2026-12-31"),changeFrequency:"weekly" as const,priority:0.8})), ...contractRoutes]
 }

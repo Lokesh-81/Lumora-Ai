@@ -200,12 +200,9 @@ export function PriceChart({
     (e: React.MouseEvent<SVGSVGElement>) => {
       const rect = (e.currentTarget as SVGSVGElement).getBoundingClientRect()
       const rel = ((e.clientX - rect.left) / rect.width) * width
-      let best = 0
-      let bd = Infinity
-      pts.forEach((p, i) => {
-        const d = Math.abs(p.x - rel)
-        if (d < bd) { bd = d; best = i }
-      })
+      if (!pts.length) return
+      const span = pts.at(-1)!.x - pts[0].x
+      const best = span > 0 ? Math.max(0, Math.min(pts.length - 1, Math.round((rel - pts[0].x) / span * (pts.length - 1)))) : 0
       setHover(best)
     },
     [pts, width],

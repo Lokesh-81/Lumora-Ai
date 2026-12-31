@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 
-export type CronAction = "digest" | "whats-new" | "health"
+export type CronAction = "digest" | "whats-new" | "health" | "price-alerts"
 
 export function cronSecretConfigured(secret: string | undefined): secret is string {
   return typeof secret === "string" && /^[\x21-\x7e]{32,256}$/.test(secret)
@@ -21,6 +21,6 @@ export function cronAction(url: URL): CronAction | null {
   const values = url.searchParams.getAll("action")
   if (values.length === 0) return "digest"
   if (values.length !== 1) return null
-  return values[0] === "digest" || values[0] === "whats-new" || values[0] === "health"
+  return values[0] === "digest" || values[0] === "whats-new" || values[0] === "health" || values[0] === "price-alerts"
     ? values[0] : null
 }

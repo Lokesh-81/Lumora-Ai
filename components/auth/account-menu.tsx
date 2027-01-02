@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react"
 import Link from "next/link"
 import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "motion/react"
+import { setSessionHint } from "@/lib/session-hint"
 import { authClient, useSession } from "@/lib/auth-client"
 import { LayoutDashboard, Briefcase, Star, User as UserIcon, LogOut, Loader2 } from "lucide-react"
 
@@ -67,22 +68,29 @@ export function AccountMenu() {
 
   async function handleSignOut() {
     setSigningOut(true)
-    await authClient.signOut()
-    setOpen(false)
-    window.location.assign("/")
+    try {
+      const result = await authClient.signOut()
+      if (result.error) throw new Error("Sign out failed")
+      setSessionHint(false)
+      setOpen(false)
+      window.location.replace("/")
+    } catch {
+      setSigningOut(false)
+      window.alert("Could not sign out. Please try again.")
+    }
   }
 
   if (isPending) {
     return <div className="h-9 w-9 animate-pulse rounded-full bg-white/5" />
   }
 
-  if (!session?.user) {
+  if (!session?.user?.emailVerified) {
     return (
       <div className="flex items-center gap-2">
-        <Link href="/sign-in" className="glass-btn-ghost glass-btn rounded-full px-4 py-2 text-sm">
+        <Link prefetch={false} href="/sign-in" className="glass-btn-ghost glass-btn rounded-full px-4 py-2 text-sm">
           Sign in
         </Link>
-        <Link href="/sign-up" className="glass-btn glass-btn-primary rounded-full px-4 py-2 text-sm">
+        <Link prefetch={false} href="/sign-up" className="glass-btn glass-btn-primary rounded-full px-4 py-2 text-sm">
           Sign Up
         </Link>
       </div>
@@ -149,7 +157,7 @@ export function AccountMenu() {
                   <div className="h-px bg-white/[0.06]" />
                   <div className="py-1">
                     {MENU_LINKS.map((l) => (
-                      <Link
+                      <Link prefetch={false}
                         key={l.href}
                         href={l.href}
                         onClick={() => setOpen(false)}

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { Search, Loader2, Clock, TrendingUp, X, ChevronRight } from "lucide-react"
+import { useSessionHint } from "@/lib/session-hint"
 import { logActivity } from "@/app/actions/activity"
 
 export type SearchResult = {
@@ -30,6 +31,7 @@ const TRENDING_QUICK: SearchResult[] = [
 ]
 
 export function SymbolSearch({ onSelect }: { onSelect: (result: SearchResult) => void }) {
+  const knownSession = useSessionHint()
   const [q, setQ] = useState("")
   const [results, setResults] = useState<SearchResult[]>([])
   const [open, setOpen] = useState(false)
@@ -43,8 +45,7 @@ export function SymbolSearch({ onSelect }: { onSelect: (result: SearchResult) =>
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(RECENT_STORAGE_KEY)
-      if (stored) setRecent(JSON.parse(stored))
+      localStorage.removeItem(RECENT_STORAGE_KEY)
     } catch {}
   }, [])
 
@@ -52,7 +53,7 @@ export function SymbolSearch({ onSelect }: { onSelect: (result: SearchResult) =>
     try {
       const updated = [item, ...recent.filter((r) => r.symbol !== item.symbol || r.name !== item.name)].slice(0, 8)
       setRecent(updated)
-      localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(updated))
+      // Recent searches stay in component memory; never share across accounts.
     } catch {}
   }
 
@@ -65,7 +66,7 @@ export function SymbolSearch({ onSelect }: { onSelect: (result: SearchResult) =>
 
   useEffect(() => {
     const trimmed = q.trim()
-    if (!trimmed) {
+    if (trimmed.length < 2) {
       setResults([])
       setLoading(false)
       return
@@ -79,7 +80,6 @@ export function SymbolSearch({ onSelect }: { onSelect: (result: SearchResult) =>
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
           signal: controller.signal,
-          cache: "no-store",
         })
         const data = await res.json()
         if (active) {
@@ -96,7 +96,7 @@ export function SymbolSearch({ onSelect }: { onSelect: (result: SearchResult) =>
           setLoading(false)
         }
       }
-    }, 120)
+    }, 350)
 
     return () => {
       active = false
@@ -125,7 +125,7 @@ export function SymbolSearch({ onSelect }: { onSelect: (result: SearchResult) =>
   function choose(r: SearchResult) {
     saveRecent(r)
     onSelect(r)
-    logActivity({ type: "search", title: `Searched ${r.symbol}`, ticker: r.symbol, href: "/markets?symbol=" + r.symbol }).catch(() => {})
+    if (knownSession) logActivity({ type: "search", title: `Searched ${r.symbol}`, ticker: r.symbol, href: "/markets?symbol=" + r.symbol }).catch(() => {})
     setQ("")
     setResults([])
     setOpen(false)

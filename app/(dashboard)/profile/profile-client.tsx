@@ -7,6 +7,7 @@ import { User, Bell, Shield, Palette, Save, Camera, Check, Globe, Clock, Mail, M
 import { updateProfile, changePassword, updateEmail, deleteAccount } from "@/app/actions/profile"
 import { useRouter } from "next/navigation"
 import { useTheme } from "@/components/theme-provider"
+import { setSessionHint } from "@/lib/session-hint"
 import { authClient } from "@/lib/auth-client"
 import { toast } from "@/lib/toast"
 import { ISO_COUNTRIES, FALLBACK_TIMEZONES } from "@/lib/regions"
@@ -448,9 +449,6 @@ export function ProfileClient({ user }: {
     setBusy(true); setError(null)
     try {
       await updateProfile({ name, image: image || null, timezone, country, bio })
-      await authClient.updateUser({ name: name || undefined, image: image || null }).catch((err) => {
-        console.warn("[Profile] authClient.updateUser warning:", err)
-      })
       await refreshSessionCache()
       initialRef.current = { ...initialRef.current, name, image, timezone, country, bio }
       toast("Profile changes saved successfully", "success")
@@ -497,7 +495,7 @@ export function ProfileClient({ user }: {
   async function handleChangePw() {
     setError(null)
     if (newPw !== confPw) { setError("New passwords do not match"); return }
-    if (newPw.length < 8) { setError("New password must be at least 8 characters"); return }
+    if (newPw.length < 12 || newPw.length > 128) { setError("New password must be 12–128 characters"); return }
     setBusy(true)
     try {
       await changePassword(curPw, newPw)
@@ -522,7 +520,8 @@ export function ProfileClient({ user }: {
     setBusy(true)
     try {
       await deleteAccount(delPw)
-      window.location.assign("/")
+      setSessionHint(false)
+      window.location.replace("/")
     } catch (e: any) { setError(e?.message || "Failed to delete account"); setBusy(false) }
   }
 
@@ -858,7 +857,7 @@ export function ProfileClient({ user }: {
                   Review the legal agreements that govern your use of Lumora.
                 </p>
                 <div className="space-y-3">
-                  <Link
+                  <Link prefetch={false}
                     href="/terms"
                     target="_blank"
                     className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 transition-colors hover:bg-foreground/[0.06]"
@@ -869,7 +868,7 @@ export function ProfileClient({ user }: {
                     </div>
                     <ExternalLink className="h-4 w-4 text-muted-foreground/50" />
                   </Link>
-                  <Link
+                  <Link prefetch={false}
                     href="/privacy"
                     target="_blank"
                     className="flex items-center justify-between rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 transition-colors hover:bg-foreground/[0.06]"

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getUserId } from "@/lib/session"
+import { mutationOriginAllowed } from "@/lib/security-policy"
 import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
 
 export const runtime = "nodejs"
@@ -29,6 +30,7 @@ function detectImageType(bytes: Uint8Array): "image/jpeg" | "image/png" | "image
 
 export async function POST(req: NextRequest) {
   try {
+    if(!mutationOriginAllowed(req)) return NextResponse.json({error:"Invalid request origin"},{status:403})
     const userId = await getUserId().catch(()=>null)
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -42,7 +44,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "File too large (max 750KB)" }, { status: 413 })
     }
 
-    const formData = await req.formData()
+    // Content-Length can be absent or deceptive; cap actual multipart bytes
+    // before parsing, including requests sent using chunked transfer.
+    if(!req.body || !req.headers.get("content-type")?.startsWith("multipart/form-data;"))
+      return NextResponse.json({error:"Multipart image required"},{status:415})
+    const reader=req.body.getReader(), chunks:Uint8Array[]=[]
+    let received=0
+    try {
+      while(true){
+        const {done,value}=await reader.read()
+        if(done)break
+        received+=value.byteLength
+        if(received>MAX_FILE_SIZE+64*1024){void reader.cancel().catch(()=>{});return NextResponse.json({error:"File too large (max 750KB)"},{status:413})}
+        chunks.push(value)
+      }
+    }finally{reader.releaseLock()}
+    const formData=await new Request(req.url,{method:"POST",headers:{"content-type":req.headers.get("content-type")!},body:Buffer.concat(chunks)}).formData()
     const file = formData.get("file")
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 })

@@ -405,10 +405,10 @@ function mapAssetType(t?: string): AssetType {
   }
 }
 
-async function fetchChartMeta(symbol: string): Promise<Partial<Quote> | null> {
+async function fetchChartMeta(symbol: string, freshPrice = false): Promise<Partial<Quote> | null> {
   try {
     const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`
-    const json = await fetchJson(path, 20)
+    const json = await fetchJson(path, freshPrice ? 0 : 20, freshPrice ? 0 : 1)
     const meta: Meta | undefined = json?.chart?.result?.[0]?.meta
     if (!meta) return null
     const price = Number(meta.regularMarketPrice ?? 0)
@@ -430,6 +430,7 @@ async function fetchChartMeta(symbol: string): Promise<Partial<Quote> | null> {
       volume: meta.regularMarketVolume ? Number(meta.regularMarketVolume) : undefined,
       fiftyTwoWeekHigh: meta.fiftyTwoWeekHigh ? Number(meta.fiftyTwoWeekHigh) : undefined,
       fiftyTwoWeekLow: meta.fiftyTwoWeekLow ? Number(meta.fiftyTwoWeekLow) : undefined,
+      assetType: typeof meta.instrumentType === "string" ? mapAssetType(meta.instrumentType) : undefined,
       timezone: meta.exchangeTimezoneName ? String(meta.exchangeTimezoneName) : undefined,
       nextEventAt,
       marketTime: typeof meta.regularMarketTime==="number"&&meta.regularMarketTime>0?meta.regularMarketTime*1000:undefined,
@@ -518,10 +519,10 @@ function domainFromWebsite(website?: string): string | undefined {
   }
 }
 
-export async function getQuote(symbol: string, opts?: { withFundamentals?: boolean; withProfile?: boolean; skipAliasFallback?: boolean }): Promise<Quote | null> {
+export async function getQuote(symbol: string, opts?: { withFundamentals?: boolean; withProfile?: boolean; skipAliasFallback?: boolean; freshPrice?: boolean }): Promise<Quote | null> {
   const optParsed = parseOptionQuery(symbol)
   if (optParsed && optParsed.underlyingSymbol && optParsed.strike && optParsed.optionType) {
-    const underlyingQuote = await getQuote(optParsed.underlyingSymbol, { withFundamentals: false })
+    const underlyingQuote = await getQuote(optParsed.underlyingSymbol, { withFundamentals: false, freshPrice: opts?.freshPrice })
     if (underlyingQuote) {
       const validExpiries = getValidExpiries(optParsed.underlyingSymbol)
       const expiryDate =
@@ -581,7 +582,7 @@ export async function getQuote(symbol: string, opts?: { withFundamentals?: boole
           expiry: expiryDate,
           hasLiveData: hasLive,
           statusMessage: hasLive
-            ? `Live derivative quote streaming via ${derivQuote!.sourceProvider}`
+            ? `Derivative provider quote via ${derivQuote!.sourceProvider}`
             : "Live option data unavailable",
           premium: hasLive ? (derivQuote!.ltp ?? undefined) : undefined,
           openInterest: hasLive ? (derivQuote!.openInterest ?? undefined) : undefined,
@@ -604,12 +605,12 @@ export async function getQuote(symbol: string, opts?: { withFundamentals?: boole
   let resolved = resolveSymbol(symbol)
   const withFundamentals = opts?.withFundamentals ?? false
 
-  let meta = await fetchChartMeta(resolved)
+  let meta = await fetchChartMeta(resolved, opts?.freshPrice)
 
   // Fallback: If initial symbol fails (e.g., bare ticker like L&T FINANCE), try finding alternative
   if (!meta && !resolved.includes(".") && !opts?.skipAliasFallback) {
     const altNs = `${resolved}.NS`
-    meta = await fetchChartMeta(altNs)
+    meta = await fetchChartMeta(altNs, opts?.freshPrice)
     if (meta) resolved = altNs
   }
 
@@ -654,7 +655,7 @@ export async function getQuote(symbol: string, opts?: { withFundamentals?: boole
     industry: profile?.industry,
     ceo: profile?.ceo,
     phone: profile?.phone,
-    assetType: v7?.assetType,
+    assetType: v7?.assetType ?? base.assetType,
     timezone: base.timezone,
     website,
     logoUrl: domain ? `https://logo.clearbit.com/${domain}` : undefined,

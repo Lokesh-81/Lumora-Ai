@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/db"
 import { activityLog } from "@/lib/db/schema"
+import { safeInternalHref } from "@/lib/security-policy"
 import { getUserId } from "@/lib/session"
 
 type LogInput = {
@@ -19,10 +20,10 @@ export async function logActivity(input: LogInput): Promise<void> {
     if (!userId) return
     await db.insert(activityLog).values({
       userId,
-      type: input.type,
+      type: typeof input.type === "string" ? input.type.slice(0,50) : "activity",
       title: input.title.slice(0, 280),
-      ticker: input.ticker ?? null,
-      href: input.href ?? null,
+      ticker: typeof input.ticker === "string" ? input.ticker.slice(0,100) : null,
+      href: safeInternalHref(input.href),
     })
   } catch {
     /* noop */

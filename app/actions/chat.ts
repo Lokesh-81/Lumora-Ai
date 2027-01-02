@@ -1,5 +1,6 @@
 "use server"
 
+import { ownedMessageQuery } from "@/lib/owned-chat"
 import { db } from "@/lib/db"
 import { chatConversation, chatMessage } from "@/lib/db/schema"
 import { getUserId } from "@/lib/session"
@@ -36,17 +37,8 @@ export async function getConversations(): Promise<ConversationListItem[]> {
 
 export async function getMessages(conversationId: number) {
   const userId = await getUserId()
-  const conv = await db
-    .select()
-    .from(chatConversation)
-    .where(and(eq(chatConversation.id, conversationId), eq(chatConversation.userId, userId)))
-    .limit(1)
-  if (!conv.length) throw new Error("Conversation not found")
-  return db
-    .select()
-    .from(chatMessage)
-    .where(eq(chatMessage.conversationId, conversationId))
-    .orderBy(asc(chatMessage.createdAt))
+  const rows = await ownedMessageQuery(db, conversationId, userId)
+  return rows.map(row => row.message)
 }
 
 export async function createConversation(firstMessage: string) {

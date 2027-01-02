@@ -101,7 +101,7 @@ export function SavedAnalysisClient({ analyses: initial }: { analyses: Analysis[
                 { q: "Is AAPL overvalued?", t: "Valuation" },
                 { q: "TSLA outlook next quarter", t: "Forecast" },
               ].map((ex) => (
-                <Link key={ex.t} href={`/chat?prompt=${encodeURIComponent(ex.q)}`} className="glass-card sweep flex flex-col gap-1 rounded-2xl p-4 text-left transition-transform hover:-translate-y-1">
+                <Link prefetch={false} key={ex.t} href={`/chat?prompt=${encodeURIComponent(ex.q)}`} className="glass-card sweep flex flex-col gap-1 rounded-2xl p-4 text-left transition-transform hover:-translate-y-1">
                   <span className="text-sm font-medium text-[var(--text-primary)]">{ex.t}</span>
                   <span className="meta line-clamp-2">{ex.q}</span>
                 </Link>

@@ -12,7 +12,8 @@ import { TrendingUp, TrendingDown, Clock, Globe, Activity, BarChart3, TrendingUp
 import Link from "next/link"
 import { calculateTheoreticalOption } from "@/lib/derivatives/black-scholes"
 
-const POLL_INTERVAL = 60_000
+import { ACTIVE_QUOTE_SWR, fastQuoteUrl, quoteRefreshInterval, quoteTimeLabel } from "@/lib/quote-refresh"
+const PUBLIC_SWR = { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false, refreshWhenHidden: false, refreshWhenOffline: false, dedupingInterval: 60_000 }
 
 function useAnimatedNumber(value: number, duration = 400): number {
   const [display, setDisplay] = useState(value)
@@ -45,17 +46,15 @@ function AnimatedMoney({ value, ccySym }: { value: number | undefined; ccySym: s
   return <>{formatCurrency(animated, ccySym)}</>
 }
 
-function AnimatedPercent({ value, pos }: { value: number | undefined; pos?: boolean }) {
-  const animated = useAnimatedNumber(value ?? 0)
+function QuotePercent({ value, pos }: { value: number | undefined; pos?: boolean }) {
   if (value == null) return <>—</>
-  const sign = pos ?? value >= 0 ? "+" : ""
-  return <>{sign}{animated.toFixed(2)}%</>
+  const sign = (pos ?? value >= 0) ? "+" : ""
+  return <>{sign}{value.toFixed(2)}%</>
 }
 
-function AnimatedChange({ value }: { value: number | undefined }) {
-  const animated = useAnimatedNumber(value ?? 0)
+function QuoteChange({ value }: { value: number | undefined }) {
   if (value == null) return <>—</>
-  return <>{animated.toFixed(2)}</>
+  return <>{value.toFixed(2)}</>
 }
 
 function AnimatedBigNum({ value }: { value: number | undefined }) {
@@ -68,10 +67,9 @@ function AnimatedBigNum({ value }: { value: number | undefined }) {
   return <>{animated.toLocaleString()}</>
 }
 
-function AnimatedPrice({ value, ccySym }: { value: number | undefined; ccySym: string }) {
-  const animated = useAnimatedNumber(value ?? 0, 500)
+function QuotePrice({ value, ccySym }: { value: number | undefined; ccySym: string }) {
   if (value == null) return <>—</>
-  const formatted = animated.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const formatted = value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return <>{ccySym}{formatted}</>
 }
 
@@ -126,7 +124,7 @@ const TickerTape = memo(function TickerTape() {
   const { data: tickerData } = useSWR<{ quotes: Quote[] }>(
     "/api/quote?summary=1&symbols=^GSPC,^IXIC,^DJI,BTC-USD,ETH-USD,GC=F,CL=F,INR=X",
     fetcher,
-    { refreshInterval: 120000, keepPreviousData: true, revalidateOnFocus: false },
+    { ...PUBLIC_SWR, refreshInterval: (data) => data?.quotes?.every(q => q.marketState === "CLOSED") ? 900_000 : 300_000 },
   )
   const quotes = useMemo(() => tickerData?.quotes ?? [], [tickerData])
 
@@ -184,41 +182,31 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
   const analysisTrigger = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    let active = true
-    fetch("/api/region")
-      .then((r) => r.json())
-      .then((d) => {
-        if (active && d?.region) setRegion(d.region as Region)
-      })
-      .catch(() => {})
-    return () => { active = false }
+    try {
+      const saved = localStorage.getItem("lumora:market-region") as Region | null
+      if (saved && REGIONS.includes(saved)) setRegion(saved)
+      else if (/^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)) setRegion("IN")
+    } catch { /* region remains selectable */ }
   }, [])
 
-  const { data: quoteData, error: quoteError } = useSWR<{ quotes: Quote[] }>(`/api/quote?symbols=${encodeURIComponent(symbol)}`, fetcher, {
-    refreshInterval: POLL_INTERVAL,
-    keepPreviousData: true,
-    revalidateOnFocus: false,
+  // Price snapshots and infrequently changing company details have separate cache keys.
+  const { data: quoteData, error: quoteError, mutate: refreshQuote, isValidating: quoteRefreshing } = useSWR<{ quotes: Quote[] }>(fastQuoteUrl(symbol), fetcher, {
+    ...ACTIVE_QUOTE_SWR,
+    refreshInterval: data => quoteRefreshInterval(data?.quotes?.[0]),
   })
+  const { data: details } = useSWR<{ quotes: Quote[] }>(`/api/quote?symbols=${encodeURIComponent(symbol)}`, fetcher, PUBLIC_SWR)
   const { data: chartData, isLoading: chartLoading, error: chartError } = useSWR<{ candles: Candle[] }>(
     `/api/chart?symbol=${encodeURIComponent(symbol)}&range=${range}`,
     fetcher,
-    { keepPreviousData: true, revalidateOnFocus: false },
+    PUBLIC_SWR,
   )
-
-  const rawQuote: Quote | null = quoteData?.quotes?.[0] ?? null
-  const quoteRef = useRef(rawQuote)
-  if (
-    rawQuote?.symbol !== quoteRef.current?.symbol ||
-    rawQuote?.price !== quoteRef.current?.price ||
-    rawQuote?.change !== quoteRef.current?.change ||
-    rawQuote?.changePercent !== quoteRef.current?.changePercent ||
-    rawQuote?.marketState !== quoteRef.current?.marketState ||
-    rawQuote?.volume !== quoteRef.current?.volume ||
-    rawQuote?.marketCap !== quoteRef.current?.marketCap
-  ) {
-    quoteRef.current = rawQuote
-  }
-  const quote = quoteRef.current
+  const quote = useMemo(() => {
+    const fast = quoteData?.quotes?.[0]
+    const detail = details?.quotes?.[0]
+    // Never show cached fundamentals as a fresh price or inherit an older timestamp.
+    if (!fast) return null
+    return { ...(detail?.symbol === fast.symbol ? detail : {}), ...fast, marketTime:fast.marketTime, nextEventAt:fast.nextEventAt }
+  }, [quoteData, details])
   const candles = useMemo(() => chartData?.candles ?? [], [chartData])
   const positive = useMemo(() => (quote?.changePercent ?? 0) >= 0, [quote?.changePercent])
   const ccySym = useMemo(() => {
@@ -233,7 +221,18 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
     setSymbol(r.symbol)
     setOptionParams({ strike: r.strike, expiry: r.expiry })
   }, [])
-  const handleRegion = useCallback((r: Region) => setRegion(r), [])
+  const handleRegion = useCallback((r: Region) => {
+    setRegion(r)
+    try { localStorage.setItem("lumora:market-region", r) } catch {}
+  }, [])
+  const [refreshing, setRefreshing] = useState(false)
+  const lastRefresh = useRef(0)
+  async function refreshMarket() {
+    if (refreshing || quoteRefreshing || Date.now() - lastRefresh.current < 5_000) return
+    lastRefresh.current = Date.now()
+    setRefreshing(true)
+    try { await refreshQuote().catch(() => undefined) } finally { setRefreshing(false) }
+  }
 
   const watchlist = REGION_CONFIG[region].watchlist
 
@@ -241,6 +240,10 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
     <div className="mx-auto w-full max-w-[1500px] px-6 pb-24">
       <div className="mb-6">
         <TickerTape />
+        <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+          <span>Selected instrument: checked every 5s while open; provider data may be delayed.</span>
+          <button type="button" className="btn" disabled={refreshing || quoteRefreshing} onClick={refreshMarket}>{refreshing || quoteRefreshing ? "Checking…" : "Refresh price"}</button>
+        </div>
       </div>
 
       <div className="lumora-market-grid"><aside className="lumora-instruments"><h2>Instruments</h2><p>Search supported markets</p>
@@ -280,13 +283,14 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
         </div>
       </aside><div className="lumora-market-detail">
 
-      {quoteError && !quote ? (
+      {quoteError ? (
         <div className="glass flex items-center gap-3 rounded-[32px] px-6 py-4 text-sm" style={{ border: "1px solid var(--neg-glow)", background: "var(--neg-glow)", color: "var(--neg)" }}>
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>Unable to load quote data. Retrying…</span>
+          <span>{quote ? "Price refresh failed. Showing last received quote." : "Price unavailable. Retrying when possible."}</span>
         </div>
       ) : null}
       <QuoteHeader quote={quote} symbol={symbol} positive={positive} ccySym={ccySym} />
+      <p className="mt-2 text-xs text-muted-foreground">{quote ? quoteTimeLabel(quote.marketTime) : "Fetching provider quote…"} · REST snapshot, not a streaming feed.</p>
 
       <div className="mt-5 flex flex-wrap items-center gap-1.5">
         {RANGES.map((r) => (
@@ -337,7 +341,7 @@ export function MarketExplorer({ initialSymbol }: { initialSymbol: string }) {
           className="flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold transition-all shadow-md hover:shadow-lg active:scale-98 bg-[var(--gold)] text-text-inverse border border-[var(--gold)] hover:brightness-105"
         >
           <LineChart className="h-4 w-4" />
-          {isDerivative ? (hasDerivLive ? "Analyze Option Contract (Live Feed)" : "Analyze Option (Spot & Theoretical Model)") : "Analyze Instrument"}
+          {isDerivative ? (hasDerivLive ? "Analyze Option Contract (Provider Quote)" : "Analyze Option (Spot & Theoretical Model)") : "Analyze Instrument"}
         </button>
         <span className="text-xs" style={{ color: "var(--text-tertiary)" }}>
           {isDerivative && !hasDerivLive
@@ -469,7 +473,7 @@ const QuoteHeader = memo(function QuoteHeader({
             )}
             {isDerivative && (
               <span className={`chip ${hasDerivLive ? "chip-pos" : ""}`} style={!hasDerivLive ? { background: "var(--gold-glow)", color: "var(--gold)" } : undefined}>
-                {hasDerivLive ? "LIVE DERIVATIVE" : "CONTRACT MAPPED"}
+                {hasDerivLive ? "PROVIDER QUOTE" : "CONTRACT MAPPED"}
               </span>
             )}
             <span
@@ -533,27 +537,27 @@ const QuoteHeader = memo(function QuoteHeader({
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-500">Option Premium (LTP)</div>
               <div className="stat-number mt-0.5" style={{ color: "var(--text-primary)" }}>
-                <AnimatedPrice value={quote?.price} ccySym={ccySym} />
+                <QuotePrice value={quote?.price} ccySym={ccySym} />
               </div>
               <div className={`mt-1.5 flex items-center justify-end gap-1.5 font-mono text-sm ${positive ? "text-[var(--pos)]" : "text-[var(--neg)]"}`}>
                 {positive ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-                <AnimatedChange value={quote?.change} />
+                <QuoteChange value={quote?.change} />
                 {" ("}
-                <AnimatedPercent value={quote?.changePercent} pos={positive} />
+                <QuotePercent value={quote?.changePercent} pos={positive} />
                 {")"}
               </div>
             </div>
           ) : (
             <>
               <div className="stat-number" style={{ color: "var(--text-primary)" }}>
-                {quote ? <AnimatedPrice value={quote.price} ccySym={ccySym} /> : "—"}
+                {quote ? <QuotePrice value={quote.price} ccySym={ccySym} /> : "—"}
               </div>
               {quote && (
                 <div className={`mt-1.5 flex items-center justify-end gap-1.5 font-mono text-sm ${positive ? "text-[var(--pos)]" : "text-[var(--neg)]"}`}>
                   {positive ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-                  <AnimatedChange value={quote.change} />
+                  <QuoteChange value={quote.change} />
                   {" ("}
-                  <AnimatedPercent value={quote.changePercent} pos={positive} />
+                  <QuotePercent value={quote.changePercent} pos={positive} />
                   {")"}
                 </div>
               )}

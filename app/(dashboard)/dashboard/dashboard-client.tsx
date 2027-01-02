@@ -63,7 +63,7 @@ function SectionHead({ label, href, cta }: { label: string; href?: string; cta?:
     <div className="mb-5 flex items-end justify-between">
       <p className="meta">{label}</p>
       {href && (
-        <Link href={href} className="link-premium flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+        <Link prefetch={false} href={href} className="link-premium flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
           {cta ?? "View all"} <ArrowRight className="h-3 w-3" />
         </Link>
       )}
@@ -81,7 +81,7 @@ function WatchlistPanel({ items }: { items: WatchlistView[] }) {
         </div>
         <p className="heading-sm">Your watchlist is empty</p>
         <p className="body-sm mt-2 mb-6 max-w-xs">Start tracking the symbols that matter to you.</p>
-        <Link href="/watchlist" className="btn btn--gold"><Plus className="h-3.5 w-3.5" /> Add stocks</Link>
+        <Link prefetch={false} href="/watchlist" className="btn btn--gold"><Plus className="h-3.5 w-3.5" /> Add stocks</Link>
       </div>
     )
   }
@@ -135,7 +135,7 @@ function InsightsPanel({ analyses }: { analyses: AnalysisView[] }) {
         </div>
         <p className="heading-sm">No AI insights yet</p>
         <p className="body-sm mt-2 mb-6 max-w-xs">Run analysis on any stock to surface signals here.</p>
-        <Link href="/markets" className="btn btn--gold"><BarChart3 className="h-3.5 w-3.5" /> Analyze a stock</Link>
+        <Link prefetch={false} href="/markets" className="btn btn--gold"><BarChart3 className="h-3.5 w-3.5" /> Analyze a stock</Link>
       </div>
     )
   }
@@ -239,7 +239,7 @@ function QuickActionsPanel() {
         {actions.map((act) => {
           const Icon = act.icon
           return (
-            <Link
+            <Link prefetch={false}
               key={act.label}
               href={act.href}
               className={`group flex flex-col justify-between rounded-2xl p-4 transition-all duration-300 border ${
@@ -339,8 +339,8 @@ export function DashboardClient({
               Your intelligence desk. Markets, holdings, and AI signals — composed into one view.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link href="/markets" className="btn btn--gold"><LineChart className="h-3.5 w-3.5" /> Explore markets</Link>
-              <Link href="/chat" className="btn"><Activity className="h-3.5 w-3.5" /> Ask AI</Link>
+              <Link prefetch={false} href="/markets" className="btn btn--gold"><LineChart className="h-3.5 w-3.5" /> Explore markets</Link>
+              <Link prefetch={false} href="/chat" className="btn"><Activity className="h-3.5 w-3.5" /> Ask AI</Link>
             </div>
           </div>
 
@@ -362,7 +362,7 @@ export function DashboardClient({
                 "No holdings yet"
               )}
             </p>
-            <Link href="/portfolio" className="link-premium mt-3 inline-block font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+            <Link prefetch={false} href="/portfolio" className="link-premium mt-3 inline-block font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
               Manage portfolio <ArrowRight className="inline h-3 w-3" />
             </Link>
           </div>

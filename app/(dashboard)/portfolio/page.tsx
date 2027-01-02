@@ -13,7 +13,7 @@ export const metadata = {
 export default async function PortfolioPage() {
   const user = await getCurrentUser()
   if (!user) redirect("/sign-in")
-  const summary = (await getPortfolioSummary(user.id).catch(() => null)) as PortfolioSummary | null
+  const summary = (await getPortfolioSummary().catch(() => null)) as PortfolioSummary | null
   return (
     <PortfolioClient
       unavailable={!summary}

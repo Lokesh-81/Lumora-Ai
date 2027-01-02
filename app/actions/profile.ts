@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
 import { db } from "@/lib/db"
 import { user } from "@/lib/db/schema"
+import { enforceRateLimit } from "@/lib/ratelimit"
 import { getUserId } from "@/lib/session"
 import {z} from "zod"
 import { eq } from "drizzle-orm"
@@ -67,10 +68,9 @@ export async function updateProfile(input: ProfileInput) {
 export async function changePassword(currentPassword: string, newPassword: string) {
   const userId = await getUserId()
   if (!currentPassword || !newPassword) throw new Error("Both passwords are required")
-  if (newPassword.length < 8) throw new Error("New password must be at least 8 characters")
+  if (newPassword.length < 12 || newPassword.length > 128) throw new Error("New password must be 12–128 characters")
 
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session) throw new Error("Unauthorized")
+  if (await enforceRateLimit(`password-change:${userId}`, 5, 15*60_000)) throw new Error("Too many attempts. Try again later.")
 
   try {
     await auth.api.changePassword({
@@ -93,22 +93,13 @@ export async function updateEmail(newEmail: string) {
   const userId = await getUserId()
   const email = newEmail.trim().toLowerCase()
   if (!email || !email.includes("@")) throw new Error("A valid email is required")
-  try {
-    await auth.api.changeEmail({
-      headers: await headers(),
-      body: { newEmail: email, callbackURL: "/profile" },
-    })
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Could not update email"
-    throw new Error(msg)
-  }
   void userId
-  return { ok: true }
+  throw new Error("Email changes require support verification. Contact lumora.verify@gmail.com.")
 }
 
 export async function deleteAccount(password?: string) {
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session) throw new Error("Unauthorized")
+  const userId = await getUserId()
+  if (await enforceRateLimit(`delete-account:${userId}`, 3, 15*60_000)) throw new Error("Too many attempts. Try again later.")
   try {
     await auth.api.deleteUser({
       headers: await headers(),

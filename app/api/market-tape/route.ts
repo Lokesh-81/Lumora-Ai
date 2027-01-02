@@ -10,8 +10,8 @@ export async function GET(req:Request){
  const symbols=getHomeTickerSymbols(),batch=Number(raw),batchSize=25
  if(String(batch)!==raw||batch>=Math.ceil(symbols.length/batchSize))return noStoreError("Invalid batch")
  try{
-  const quotes=await cachedPublic("tape-v2",String(batch),60,()=>getQuotes(symbols.slice(batch*batchSize,batch*batchSize+batchSize),{withFundamentals:false}))
+  const quotes=await cachedPublic("tape-v2",String(batch),180,()=>getQuotes(symbols.slice(batch*batchSize,batch*batchSize+batchSize),{withFundamentals:false}))
   if(!quotes.length)return noStoreError("Market data temporarily unavailable.",503)
-  return publicData({quotes,batch,batchCount:Math.ceil(symbols.length/batchSize)},quotes.every(q=>q.marketState==="CLOSED")?120:60)
+  return publicData({quotes,batch,batchCount:Math.ceil(symbols.length/batchSize)},quotes.every(q=>q.marketState==="CLOSED")?600:180)
  }catch{return noStoreError("Market data temporarily unavailable.",503)}
 }

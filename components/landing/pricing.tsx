@@ -4,7 +4,7 @@ import Link from "next/link"
 import { motion } from "motion/react"
 import { Check, Rocket } from "lucide-react"
 import { FadeUp } from "@/components/reveal"
-import { useSession } from "@/lib/auth-client"
+import { useSessionHint } from "@/lib/session-hint"
 
 const PLAN = {
   name: "Free During Beta",
@@ -26,8 +26,8 @@ const PLAN = {
 }
 
 export function Pricing() {
-  const { data: session } = useSession()
-  const targetHref = session?.user ? "/dashboard" : "/sign-up"
+  const knownSession = useSessionHint()
+  const targetHref = knownSession ? "/dashboard" : "/sign-up"
   const Icon = PLAN.icon
   return (
     <FadeUp>

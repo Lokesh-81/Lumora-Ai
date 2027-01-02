@@ -8,10 +8,10 @@ import { revalidatePath } from "next/cache"
 
 export type SavedAnalysisRow = typeof savedAnalysis.$inferSelect
 
-export async function getSavedAnalyses(): Promise<SavedAnalysisRow[]> {
+export async function getSavedAnalyses() {
   const userId = await getUserId()
   return db
-    .select()
+    .select({id:savedAnalysis.id,symbol:savedAnalysis.symbol,kind:savedAnalysis.kind,summary:savedAnalysis.summary,confidence:savedAnalysis.confidence,direction:savedAnalysis.direction,createdAt:savedAnalysis.createdAt})
     .from(savedAnalysis)
     .where(eq(savedAnalysis.userId, userId))
     .orderBy(desc(savedAnalysis.createdAt))

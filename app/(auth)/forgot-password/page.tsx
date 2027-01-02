@@ -211,8 +211,8 @@ export default function ForgotPasswordPage() {
       setError("Verification code must be 6 digits")
       return
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters")
+    if (password.length < 12) {
+      setError("Password must be at least 12 characters")
       return
     }
     if (password !== confirmPassword) {
@@ -468,7 +468,7 @@ export default function ForgotPasswordPage() {
                 <input
                   type={showPassword ? "text" : "password"}
                   required
-                  minLength={8}
+                  minLength={12}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder=" "
@@ -490,7 +490,7 @@ export default function ForgotPasswordPage() {
                 <input
                   type={showConfirm ? "text" : "password"}
                   required
-                  minLength={8}
+                  minLength={12}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder=" "

@@ -102,7 +102,7 @@ export function ActivityClient({ items }: { items: ActivityItem[] }) {
               { t: "Run an analysis", d: "Ask Lumora AI", href: "/chat" },
               { t: "Plan a trade", d: "Use Trade Planner", href: "/trade-planner" },
             ].map((s) => (
-              <Link key={s.t} href={s.href} className="glass-card sweep flex flex-col items-center gap-1 rounded-2xl p-4 text-center transition-transform hover:-translate-y-1">
+              <Link prefetch={false} key={s.t} href={s.href} className="glass-card sweep flex flex-col items-center gap-1 rounded-2xl p-4 text-center transition-transform hover:-translate-y-1">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">{s.t}</p>
                 <p className="meta">{s.d}</p>
               </Link>
@@ -138,7 +138,7 @@ export function ActivityClient({ items }: { items: ActivityItem[] }) {
                     return (
                       <motion.li key={item.id} initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: Math.min(i * 0.04, 0.4), duration: 0.4 }} className="relative">
                         <span className="absolute -left-[22px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-[var(--gold)] shadow-[0_0_0_4px_var(--gold-glow)]" />
-                        {item.href ? <Link href={item.href} className="block">{body}</Link> : body}
+                        {item.href ? <Link prefetch={false} href={item.href} className="block">{body}</Link> : body}
                       </motion.li>
                     )
                   })}

@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react"
 import { Globe, Database, Shield, TrendingUp, ArrowRight } from "lucide-react"
-import { useSession } from "@/lib/auth-client"
+import { useSessionHint } from "@/lib/session-hint"
 
 const FEATURES = [
   { icon: Globe, label: "60+ Global Exchanges", desc: "One unified real-time feed", color: "var(--info)" },
@@ -46,8 +46,8 @@ function HeroChart() {
 }
 
 export function HeroParallax() {
-  const { data: session } = useSession()
-  const startFreeHref = session?.user ? "/dashboard" : "/sign-up"
+  const knownSession = useSessionHint()
+  const startFreeHref = knownSession ? "/dashboard" : "/sign-up"
   const mouseX = useMotionValue(0)
   const mouseY = useMotionValue(0)
 

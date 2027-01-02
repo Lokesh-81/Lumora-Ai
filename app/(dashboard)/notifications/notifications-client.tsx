@@ -347,7 +347,7 @@ export function NotificationsClient({
               <li className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[var(--gold)]" />New AI analysis &amp; trade-plan insights</li>
               <li className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[var(--gold)]" />Portfolio valuation &amp; allocation updates</li>
             </ul>
-            <Link href="/watchlist" className="btn btn--gold sweep mt-4"><Plus className="h-3.5 w-3.5" />Add a stock to watch</Link>
+            <Link prefetch={false} href="/watchlist" className="btn btn--gold sweep mt-4"><Plus className="h-3.5 w-3.5" />Add a stock to watch</Link>
           </div>
         </motion.div>
       ) : (

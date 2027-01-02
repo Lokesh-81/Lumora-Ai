@@ -1,6 +1,8 @@
+import "server-only"
+import { getUserId } from "./session"
 import { db } from "./db"
 import { portfolioHolding, watchlistItem } from "./db/schema"
-import { getQuote,getQuotes, type Quote } from "./market"
+import { getQuotes, type Quote } from "./market"
 import { getCurrencyForSymbol } from "./currency"
 import { eq } from "drizzle-orm"
 
@@ -33,7 +35,8 @@ export type PortfolioSummary = {
   holdings: PortfolioHoldingView[]
 }
 
-export async function getPortfolioSummary(userId: string): Promise<PortfolioSummary> {
+export async function getPortfolioSummary(): Promise<PortfolioSummary> {
+  const userId = await getUserId()
   const holdings = await db
     .select()
     .from(portfolioHolding)
@@ -41,7 +44,7 @@ export async function getPortfolioSummary(userId: string): Promise<PortfolioSumm
 
   // Summary quotes only; no expensive fundamental lookups when rendering holdings.
   const symbols=[...new Set(holdings.map(h=>h.symbol))].slice(0,50)
-  const qmap=new Map(await Promise.all(symbols.map(async s=>[s,await getQuote(s,{withFundamentals:false}).catch(()=>null)] as const)))
+  const qmap=new Map((await getQuotes(symbols,{withFundamentals:false}).catch(()=>[])).map(q=>[q.symbol,q]))
   const views:PortfolioHoldingView[]=holdings.map(h=>{
     const q=qmap.get(h.symbol),hasQuote=!!q&&Number.isFinite(q.price)&&q.price>0
     const qty=Number(h.quantity), avgPrice=Number(h.avgPrice), price=hasQuote?q!.price:0
@@ -68,7 +71,8 @@ export type WatchlistView = {
   changePercent: number
 }
 
-export async function getWatchlistView(userId: string): Promise<WatchlistView[]> {
+export async function getWatchlistView(): Promise<WatchlistView[]> {
+  const userId = await getUserId()
   const rows = await db
     .select()
     .from(watchlistItem)

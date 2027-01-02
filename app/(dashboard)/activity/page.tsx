@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation"
+import { safeInternalHref } from "@/lib/security-policy"
 import { getCurrentUser } from "@/lib/session"
 import { db } from "@/lib/db"
 import { desc, eq } from "drizzle-orm"
@@ -46,7 +47,7 @@ export default async function ActivityPage() {
     db.select().from(portfolioHolding).where(eq(portfolioHolding.userId, userId)).orderBy(desc(portfolioHolding.createdAt)).limit(20).catch(() => []),
     db.select().from(watchlistItem).where(eq(watchlistItem.userId, userId)).orderBy(desc(watchlistItem.createdAt)).limit(20).catch(() => []),
     db.select().from(notification).where(eq(notification.userId, userId)).orderBy(desc(notification.createdAt)).limit(20).catch(() => []),
-    db.select().from(savedAnalysis).where(eq(savedAnalysis.userId, userId)).orderBy(desc(savedAnalysis.createdAt)).limit(20).catch(() => []),
+    db.select({id:savedAnalysis.id,symbol:savedAnalysis.symbol,direction:savedAnalysis.direction,createdAt:savedAnalysis.createdAt}).from(savedAnalysis).where(eq(savedAnalysis.userId, userId)).orderBy(desc(savedAnalysis.createdAt)).limit(20).catch(() => []),
     db.select().from(chatConversation).where(eq(chatConversation.userId, userId)).orderBy(desc(chatConversation.updatedAt)).limit(20).catch(() => []),
     db.select().from(activityLog).where(eq(activityLog.userId, userId)).orderBy(desc(activityLog.createdAt)).limit(100).catch(() => []),
   ])
@@ -81,7 +82,7 @@ export default async function ActivityPage() {
       type: "analysis",
       title: `Analyzed ${a.symbol}${a.direction && a.direction !== "neutral" ? ` · ${a.direction}` : ""}`,
       ticker: a.symbol,
-      href: "/markets?symbol=" + a.symbol,
+      href: "/markets?symbol=" + encodeURIComponent(a.symbol),
       timestamp: toSafeIso(a.createdAt),
     })
   }
@@ -113,7 +114,7 @@ export default async function ActivityPage() {
       type: l.type || "activity",
       title: l.title || "Activity logged",
       ticker: l.ticker,
-      href: l.href || "/activity",
+      href: safeInternalHref(l.href) || "/activity",
       timestamp: toSafeIso(l.createdAt),
     })
   }

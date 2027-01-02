@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { notification } from "@/lib/db/schema"
 import { getUserId } from "@/lib/session"
 import { desc, eq, and } from "drizzle-orm"
+import { enforceRateLimit } from "@/lib/ratelimit"
 import { revalidatePath } from "next/cache"
 
 export type NotificationRow = typeof notification.$inferSelect
@@ -64,8 +65,10 @@ export async function createNotification(input: {
 /** Trigger personalized 3-day AI stock intelligence digest for the current session user */
 export async function triggerStockDigestForCurrentUser() {
   const userId = await getUserId()
+  const limited = await enforceRateLimit(`manual-digest:${userId}`, 1, 15 * 60_000)
+  if (limited) return { success: false, reason: "Please wait before requesting another digest." }
   const { processStockDigestForUser } = await import("@/lib/notifications/stock-digest")
-  const result = await processStockDigestForUser(userId, { force: true })
+  const result = await processStockDigestForUser(userId, { force: false })
   revalidatePath("/notifications")
   revalidatePath("/activity")
   return result

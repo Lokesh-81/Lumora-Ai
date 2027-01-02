@@ -13,6 +13,6 @@ export const metadata = {
 export default async function WatchlistPage() {
   const user = await getCurrentUser()
   if (!user) redirect("/sign-in")
-  const items = (await getWatchlistView(user.id).catch(() => [])) as WatchlistView[]
+  const items = (await getWatchlistView().catch(() => [])) as WatchlistView[]
   return <WatchlistClient items={items} />
 }

@@ -31,11 +31,9 @@ export default async function DashboardPage() {
   const user = await getCurrentUser()
   if (!user) redirect("/sign-in")
 
-  const userId = user.id
-
   const [portfolio, watchlist, notifications, analyses, indexQuotes] = await Promise.all([
-    getPortfolioSummary(userId).catch(() => null),
-    getWatchlistView(userId).catch(() => []),
+    getPortfolioSummary().catch(() => null),
+    getWatchlistView().catch(() => []),
     getNotifications().catch(() => []),
     getSavedAnalyses().catch(() => []),
     getQuotes(INDEX_SYMBOLS, { withFundamentals: false }).catch(() => []),

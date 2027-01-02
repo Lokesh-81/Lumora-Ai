@@ -5,7 +5,7 @@ import { SingleFlight } from "./single-flight"
 const flights=new SingleFlight()
 /** Only public, non-personalized payloads can use this helper. Errors always remain no-store. */
 export function publicData<T>(data:T,seconds:number){
- return NextResponse.json(data,{headers:{"Cache-Control":"public, max-age=0, must-revalidate","Vercel-CDN-Cache-Control":`public, s-maxage=${seconds}, stale-while-revalidate=${seconds}`}})
+ return NextResponse.json(data,{headers:{"Cache-Control":`public, max-age=${Math.min(seconds,60)}, must-revalidate`,"Vercel-CDN-Cache-Control":`public, s-maxage=${seconds}, stale-while-revalidate=${seconds}`}})
 }
 export function noStoreError(error:string,status=400){return NextResponse.json({error},{status,headers:{"Cache-Control":"private, no-store"}})}
 /** Stable keys + revalidation prevent repeated upstream computations, also across serverless instances. */

@@ -116,7 +116,7 @@ export function CinematicHero() {
       <p className="cin-eyebrow">AI-powered market intelligence</p>
       <h1><span className="cin-mask"><span>Research stocks.</span></span>{" "}<span className="cin-mask cin-focus"><span>Think with AI.</span></span></h1>
       <p className="cin-intro">Explore Indian and global markets, analyze charts and compare instruments.<br/>Get context for your own research in one workspace.</p>
-      <div className="cin-actions"><StartFreeButton className="cin-btn cin-primary">Get started free</StartFreeButton><Link className="cin-btn" href="/markets">Explore markets</Link></div>
+      <div className="cin-actions"><StartFreeButton className="cin-btn cin-primary">Get started free</StartFreeButton><Link prefetch={false} className="cin-btn" href="/markets">Explore markets</Link></div>
     </div>
     <div ref={host} className="cin-hero-stage" aria-label="Three-dimensional illustrated product preview">
       <div className="cin-plane cin-hero-plane" data-plane><PlaneScreen id="markets"/></div>
@@ -151,7 +151,7 @@ function ProductJourney(){
   return <><section className="cin-journey-intro" id="workspace"><div><RevealHeading>Your markets, composed.</RevealHeading><p>Charts, AI explanations, fundamentals and options on one surface. Scroll to see how your research moves through Lumora.</p></div><span>Illustrative product screenshots</span></section>
     <section className="cin-journey" ref={root}><div className="cin-sticky" ref={sticky}>
       <div className="cin-journey-copy"><nav aria-label="Product tour">{chapters.map((c,i)=><button key={c.id} onClick={()=>go(i)} aria-current={i===chapter?"step":undefined}>{c.label}<i/></button>)}</nav>
-        <motion.div key={chosen.id} initial={{opacity:1,y:12}} animate={{opacity:1,y:0}} transition={{duration:.4}}><p className="cin-eyebrow">{chosen.label}</p><h2 className="cin-heading">{chosen.title}</h2><p>{chosen.desc}</p><Link className="cin-btn cin-primary" href={chosen.href}>{chosen.cta}</Link></motion.div>
+        <motion.div key={chosen.id} initial={{opacity:1,y:12}} animate={{opacity:1,y:0}} transition={{duration:.4}}><p className="cin-eyebrow">{chosen.label}</p><h2 className="cin-heading">{chosen.title}</h2><p>{chosen.desc}</p><Link prefetch={false} className="cin-btn cin-primary" href={chosen.href}>{chosen.cta}</Link></motion.div>
         <small>Scroll to move through the workspace.</small>
       </div>
       <div className="cin-journey-stage" ref={stage} data-chapter={chapter}>{chapters.map((c,i)=><div className="cin-plane cin-tour-plane" key={c.id} data-tour={i} aria-hidden={i!==chapter}><PlaneScreen id={c.id}/></div>)}</div>
@@ -193,10 +193,10 @@ export function CinematicHome(){
     return()=>{cancel();window.removeEventListener("wheel",cancel);window.removeEventListener("touchstart",cancel);window.removeEventListener("keydown",cancel)}
   },[])
   return <div className="cin-home"><ProductJourney/>
-    <section className="cin-split" id="how"><div className="cin-section-intro"><RevealHeading>From ticker to insight.</RevealHeading><p>Three steps to clarity. No terminal experience needed.</p></div><div className="cin-rows">{workflow.map((w,i)=><motion.article key={w.title} className="cin-step" initial={{opacity:1,y:12}} whileInView={{opacity:1,y:0}} viewport={{amount:.3}} transition={{duration:.55}}><span>0{i+1}</span><div><h3>{w.title}</h3><p>{w.desc}</p><Link href={w.href}>{w.cta} ↗</Link></div></motion.article>)}</div></section>
-    <section className="cin-split cin-alt" id="offerings"><div className="cin-section-intro"><RevealHeading>Built for the modern desk.</RevealHeading><p>Choose what you need to investigate, then open the appropriate part of the Lumora platform.</p></div><div className="cin-rows">{platforms.map(([name,desc,href])=><Link href={href} key={href} className="cin-platform"><div><h3>{name}</h3><p>{desc}</p></div><span className="cin-btn">Open ↗</span></Link>)}</div></section>
+    <section className="cin-split" id="how"><div className="cin-section-intro"><RevealHeading>From ticker to insight.</RevealHeading><p>Three steps to clarity. No terminal experience needed.</p></div><div className="cin-rows">{workflow.map((w,i)=><motion.article key={w.title} className="cin-step" initial={{opacity:1,y:12}} whileInView={{opacity:1,y:0}} viewport={{amount:.3}} transition={{duration:.55}}><span>0{i+1}</span><div><h3>{w.title}</h3><p>{w.desc}</p><Link prefetch={false} href={w.href}>{w.cta} ↗</Link></div></motion.article>)}</div></section>
+    <section className="cin-split cin-alt" id="offerings"><div className="cin-section-intro"><RevealHeading>Built for the modern desk.</RevealHeading><p>Choose what you need to investigate, then open the appropriate part of the Lumora platform.</p></div><div className="cin-rows">{platforms.map(([name,desc,href])=><Link prefetch={false} href={href} key={href} className="cin-platform"><div><h3>{name}</h3><p>{desc}</p></div><span className="cin-btn">Open ↗</span></Link>)}</div></section>
     <section className="cin-split" id="reach"><div className="cin-section-intro"><RevealHeading>Global coverage.</RevealHeading><p>Explore supported markets from the United States, India and other exchanges.</p></div><div className="cin-exchanges">{exchanges.map(([name,country])=><div key={name}><strong>{name}</strong><small>{country}</small></div>)}</div></section>
-    <section className="cin-split cin-alt"><div><RevealHeading>Research first. Verify the data.</RevealHeading></div><div><p>Market prices can be delayed. AI research may contain errors, and options data may be modelled. Lumora does not execute trades or guarantee returns.</p><Link href="/faq" className="cin-btn">Read the FAQ</Link></div></section>
+    <section className="cin-split cin-alt"><div><RevealHeading>Research first. Verify the data.</RevealHeading></div><div><p>Market prices can be delayed. AI research may contain errors, and options data may be modelled. Lumora does not execute trades or guarantee returns.</p><Link prefetch={false} href="/faq" className="cin-btn">Read the FAQ</Link></div></section>
     <section className="cin-cta"><div><RevealHeading>Free while we build in the open.</RevealHeading><p>Explore the research tools and market terminal.</p></div><StartFreeButton className="cin-btn cin-primary">Get started free</StartFreeButton></section>
   </div>
 }
@@ -212,9 +212,9 @@ export function CinematicFooter(){
     return()=>{active=false;ro.disconnect();window.removeEventListener("scroll",reveal)}
   },[])
   return <footer className="cin-footer"><div className="cin-footer-top">
-    <div><LumoraMark showText/><h2>Ready to see clearly?</h2><p>Global market research, quantitative insights and AI explanations.</p><Link href="/markets" className="cin-btn">Open workspace</Link><a className="cin-contact" href="mailto:lumora.verify@gmail.com">lumora.verify@gmail.com</a></div>
-    <div><h3>Terminal &amp; research</h3>{terminalLinks.map(([name,href])=><Link href={href} key={href}>{name}</Link>)}</div>
-    <div><h3>Knowledge &amp; support</h3><a href="/#how">How to use</a><Link href="/about">About &amp; Methodology</Link><Link href="/faq">FAQ</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></div>
+    <div><LumoraMark showText/><h2>Ready to see clearly?</h2><p>Global market research, quantitative insights and AI explanations.</p><Link prefetch={false} href="/markets" className="cin-btn">Open workspace</Link><a className="cin-contact" href="mailto:lumora.verify@gmail.com">lumora.verify@gmail.com</a></div>
+    <div><h3>Terminal &amp; research</h3>{terminalLinks.map(([name,href])=><Link prefetch={false} href={href} key={href}>{name}</Link>)}</div>
+    <div><h3>Knowledge &amp; support</h3><a href="/#how">How to use</a><Link prefetch={false} href="/about">About &amp; Methodology</Link><Link prefetch={false} href="/faq">FAQ</Link><Link prefetch={false} href="/privacy">Privacy</Link><Link prefetch={false} href="/terms">Terms</Link></div>
     <div><h3>Compliance &amp; risk</h3><p>For research and education only. Lumora is not a registered investment advisor. Market data can be delayed; trading involves risk of loss.</p></div>
   </div><div className="cin-footer-meta"><span>© {new Date().getFullYear()} Lumora AI</span><button onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}>Back to top ↑</button></div>
   <div ref={stage} className="cin-signature-stage"><div ref={word} className="cin-signature" aria-label="LUMORA-AI">{"LUMORA-AI".split("").map((char,i)=><span key={i} aria-hidden="true" onPointerEnter={e=>e.currentTarget.style.setProperty("--lift","-11px")} onPointerLeave={e=>e.currentTarget.style.setProperty("--lift","0px")}>{char}</span>)}</div></div></footer>

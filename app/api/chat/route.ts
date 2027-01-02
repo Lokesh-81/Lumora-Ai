@@ -1,11 +1,12 @@
+import { appendOwnedMessage } from "@/lib/owned-chat"
 import { db } from "@/lib/db"
-import { chatConversation, chatMessage } from "@/lib/db/schema"
+import { chatConversation, activityLog } from "@/lib/db/schema"
 import { streamChat, chatMarketContext, CHAT_SYSTEM, type ChatMessageInput } from "@/lib/ai/provider"
 import { buildInstrumentContext } from "@/lib/context"
 import { eq, and } from "drizzle-orm"
 import { verifiedAiUser, consumeAiBudget } from "@/lib/ai-budget"
 import { readJson, chatSchema } from "@/lib/security-policy"
-import { logActivity } from "@/app/actions/activity"
+
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -104,15 +105,13 @@ export async function POST(req: Request) {
       }
     }
 
-    await db.insert(chatMessage).values({
-      conversationId,
-      role: "user",
-      content: message,
-    })
+    if (!await appendOwnedMessage(db, conversationId, userId, "user", message)) {
+      return Response.json({ error: "Conversation not found." }, { status: 404 })
+    }
 
     if (isNewConversation) {
       const preview = message.length > 60 ? message.slice(0, 60).trimEnd() + "…" : message
-      logActivity({ type: "chat", title: `Asked Lumora AI: ${preview}`, href: "/chat" }).catch(() => {})
+      await db.insert(activityLog).values({ userId, type: "chat", title: `Asked Lumora AI: ${preview}`, href: "/chat" }).catch(() => {})
     }
   } catch {
     console.error("[Chat] conversation setup failed")
@@ -142,8 +141,11 @@ export async function POST(req: Request) {
     async start(controller) {
       let assistantText = ""
       let usageTokens = 0
-      const send = (event: unknown) =>
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+      const send = (event: unknown) => {
+        if (!req.signal.aborted) {
+          try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`)) } catch { /* consumer closed */ }
+        }
+      }
 
       try {
         const { block: marketContext, sources } = await buildChatContext(
@@ -152,6 +154,7 @@ export async function POST(req: Request) {
           typeof body.timeframe === "string" ? body.timeframe.slice(0, 40) : undefined,
         )
 
+        if (req.signal.aborted) return
         const systemExtra = marketContext
           ? `${CHAT_SYSTEM}\n\n${marketContext}${STRUCTURE_RULES}`
           : `${CHAT_SYSTEM}${STRUCTURE_RULES}`
@@ -160,6 +163,7 @@ export async function POST(req: Request) {
           fullHistory,
           { system: systemExtra, signal:req.signal },
         )) {
+          if (req.signal.aborted) break
           if (event.type === "delta") {
             assistantText += event.text
             send({ type: "token", token: event.text })
@@ -175,18 +179,10 @@ export async function POST(req: Request) {
         send({ type: "error", message: "Analysis failed. Please try again." })
       } finally {
         if (assistantText) {
-          await db.insert(chatMessage).values({
-            conversationId,
-            role: "assistant",
-            content: assistantText,
-            tokens: usageTokens,
-          })
-          await db
-            .update(chatConversation)
-            .set({ updatedAt: new Date() })
-            .where(eq(chatConversation.id, conversationId))
+          await appendOwnedMessage(db, conversationId, userId, "assistant", assistantText, usageTokens)
+            .catch(() => console.error("[Chat] response save failed"))
         }
-        controller.close()
+        try { controller.close() } catch { /* consumer closed */ }
       }
     },
   })
@@ -194,7 +190,7 @@ export async function POST(req: Request) {
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
+      "Cache-Control": "private, no-store, no-transform",
       Connection: "keep-alive",
       "X-Content-Type-Options": "nosniff",
     },

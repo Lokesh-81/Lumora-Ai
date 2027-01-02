@@ -65,3 +65,12 @@ export function mutationOriginAllowed(req:Request){
   ...(process.env.NODE_ENV==="development"?["http://localhost:3000","http://127.0.0.1:3000"]:[])
  ])
 }
+
+/** Activity links are local navigation only, never attacker-controlled schemes. */
+export function safeInternalHref(value: unknown): string | null {
+  if(typeof value !== "string" || value.length > 500 || !value.startsWith("/") || value.startsWith("//") || /[\\\x00-\x20\x7f]/.test(value)) return null
+  try {
+    const destination = new URL(value,"https://lumora.invalid")
+    return destination.origin === "https://lumora.invalid" ? destination.pathname+destination.search+destination.hash : null
+  } catch { return null }
+}

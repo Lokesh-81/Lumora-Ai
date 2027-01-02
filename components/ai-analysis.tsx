@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { StatusNotice } from "@/components/error-screen"
 import { AnimatePresence, motion } from "motion/react"
-import { authClient, useSession } from "@/lib/auth-client";
+import { useSessionHint } from "@/lib/session-hint";
 import { logActivity } from "@/app/actions/activity";
 import { formatCurrency } from "@/lib/utils";
 import { parseNumericPrice } from "@/lib/ai/price-utils";
@@ -321,9 +321,9 @@ export function AiAnalysis({
     setProgressMsg("")
   }, [])
 
-  const { data: session } = useSession()
+  const knownSession = useSessionHint()
 
-  if (!session?.user) {
+  if (!knownSession) {
     return (
       <div className="glass relative overflow-hidden p-6 sm:p-8 text-center">
         <div

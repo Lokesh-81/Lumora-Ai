@@ -195,7 +195,7 @@ export function MarketFocus({ initialSymbol = "AAPL" }: { initialSymbol?: string
                 {quote ? `${pos ? "+" : ""}${quote.changePercent.toFixed(2)}%` : ""}
               </p>
             </div>
-            <Link href={`/chat?symbol=${encodeURIComponent(symbol)}`} className="btn btn--gold sweep"><BarChart3 className="h-3.5 w-3.5" /> Analyze</Link>
+            <Link prefetch={false} href={`/chat?symbol=${encodeURIComponent(symbol)}`} className="btn btn--gold sweep"><BarChart3 className="h-3.5 w-3.5" /> Analyze</Link>
           </div>
 
           {/* Chart directly below summary */}
@@ -222,7 +222,7 @@ export function MarketFocus({ initialSymbol = "AAPL" }: { initialSymbol?: string
               <p className="text-xs text-[var(--text-secondary)]">Run a full analysis to surface direction, confidence & rationale.</p>
             </div>
           </div>
-          <Link href={`/chat?symbol=${encodeURIComponent(symbol)}`} className="link-premium mt-4 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
+          <Link prefetch={false} href={`/chat?symbol=${encodeURIComponent(symbol)}`} className="link-premium mt-4 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-tertiary)]">
             Open in AI Chat <ArrowRight className="inline h-3 w-3" />
           </Link>
         </div>

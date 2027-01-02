@@ -1,216 +1,143 @@
 import { securityEvent } from "@/lib/security-events"
 import { auth, otpDelivery } from "@/lib/auth"
 import { toNextJsHandler } from "better-auth/next-js"
+import { getSessionCookie } from "better-auth/cookies"
 import { db } from "@/lib/db"
-import { user, activityLog, userAgreement } from "@/lib/db/schema"
-import { eq, and, lt, sql } from "drizzle-orm"
+import { account, user, activityLog, userAgreement } from "@/lib/db/schema"
+import { eq, and, ne } from "drizzle-orm"
 import { enforceRateLimit, clientIp } from "@/lib/ratelimit"
 import { createHash } from "node:crypto"
 import { z } from "zod"
 import { readJson, mutationOriginAllowed } from "@/lib/security-policy"
+import { allowedAuthPath, signupPlaceholder } from "@/lib/auth-policy"
 
 const betterHandler = toNextJsHandler(auth.handler)
-
+const NO_STORE = { "Cache-Control": "private, no-store, max-age=0" }
+function json(data: unknown, status = 200) {
+  return Response.json(data, { status, headers: NO_STORE })
+}
+function error(message: string, status: number) { return json({ error: message, message }, status) }
+function noStore(response: Response) {
+  // Preserve all Set-Cookie values supplied by Better Auth.
+  response.headers.set("Cache-Control", NO_STORE["Cache-Control"])
+  return response
+}
 export const GET = async (req: Request) => {
+  const path = allowedAuthPath(new URL(req.url).pathname, "GET")
+  if (!path) return error("Not found.", 404)
+  // Guests do not need a database or Redis lookup just to establish no session.
+  if (path === "/get-session" && !getSessionCookie(req)) return json(null)
   const limited = await enforceRateLimit(`auth:get:${clientIp(req)}`, 60, 60_000, "Too many authentication requests.")
   if (limited) return limited
-  return betterHandler.GET(req)
+  return noStore(await betterHandler.GET(req))
 }
-
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase()
+async function findUser(email: string) {
+  const [row] = await db.select({id:user.id,emailVerified:user.emailVerified}).from(user).where(eq(user.email,email)).limit(1)
+  return row
 }
-
-async function findUserByEmail(email: string) {
-  const normalized = normalizeEmail(email)
-  const rows = await db.select({
-    id: user.id,
-    email: user.email,
-    emailVerified: user.emailVerified,
-    createdAt: user.createdAt,
-  }).from(user).where(eq(user.email, normalized)).limit(1)
-  return rows[0] || null
+function forwardRequest(req: Request, body: unknown) {
+  const headers = new Headers(req.headers)
+  headers.delete("content-length")
+  headers.set("content-type", "application/json")
+  return new Request(req.url, { method: "POST", headers, body: JSON.stringify(body) })
 }
+const genericCode = () => json({message:"If the account exists, a code will be sent to your email."})
+const genericSignup = () => json({status:"check_email",message:"Continue to email verification."})
 
-function json(data: Record<string, unknown>, status: number): Response {
-  return Response.json(data, { status })
-}
-
-function error(msg: string, status: number): Response {
-  return json({ error: msg, message: msg }, status)
-}
-
-export async function POST(request: Request) {
-  if (!mutationOriginAllowed(request)) { securityEvent("auth_origin_denied"); return error("Invalid request origin.",403) }
-  try { return await handlePost(request) }
-  catch { securityEvent("auth_service_unavailable"); return error("Authentication is temporarily unavailable. Please try again.",503) }
-}
-
-async function handlePost(request: Request) {
-  const ip = clientIp(request)
-  const globalLimit = await enforceRateLimit(`auth:post:${ip}`, 30, 60_000, "Too many authentication requests.")
-  if (globalLimit) return globalLimit
-
-  const url = new URL(request.url)
-  const path = url.pathname
-  let body:Record<string,any>={}
-  if(request.body && request.headers.get("content-type")?.includes("application/json")){
-    const parsed=await readJson(request.clone(),z.object({email:z.string().email().max(254).optional()}).passthrough(),32768)
-    if(!parsed.ok)return parsed.response
-    body=parsed.data
-  } else if(request.body && Number(request.headers.get("content-length")||0)>32768){return error("Request body is too large.",413)}
-  const email=typeof body.email==="string"?body.email:undefined
-  const normalizedEmail=email?normalizeEmail(email):undefined
-  const emailKey=normalizedEmail?createHash("sha256").update(normalizedEmail).digest("hex"):undefined
-  if(emailKey && /sign-in\/email|email-otp\/|reset-password|sign-up\/email/.test(path)){
-    const perEmail=await enforceRateLimit(`auth:identity:${emailKey}:${path}`,path.includes("send-verification")||path.includes("request-password")?4:10,15*60_000);if(perEmail)return perEmail
+export async function POST(req: Request) {
+  const path = allowedAuthPath(new URL(req.url).pathname, "POST")
+  if (!path) return error("Not found.", 404)
+  // Apple posts its OAuth callback cross-site; Better Auth validates its state.
+  if (path !== "/callback/apple" && !mutationOriginAllowed(req)) {
+    securityEvent("auth_origin_denied"); return error("Invalid request origin.", 403)
   }
-
-  // ── Sign-up ──────────────────────────────────────────────────
-  if (path === "/api/auth/sign-up/email") {
-    const rateLimitResponse1 = await enforceRateLimit(`auth:signup:${ip}`, 5, 60_000)
-    if (rateLimitResponse1) return rateLimitResponse1
-
-    if (body.agreedToLegal!==true || body.acceptedTerms!==true || body.acceptedPrivacyPolicy!==true) {
-      return error("You must accept the Terms & Conditions and Privacy Policy.", 400)
-    }
-
-    if (normalizedEmail) {
-      const found = await findUserByEmail(normalizedEmail)
-      if (found) {
-        if (found.emailVerified) {
-          return error("An account with this email already exists. Please sign in instead.", 409)
-        }
-        // Unverified user → allow resend
-        return json({
-          message: "Your account is awaiting verification. Request a new verification code.",
-          status: "pending_verification",
-          email: normalizedEmail,
-        }, 200)
-      }
-    }
-
-    const { agreedToLegal: _, acceptedTerms: __, acceptedPrivacyPolicy: ___, acceptedLegalVersion: ____, ...clean } = body
-    const cleanRequest = new Request(request.url, {
-      method: "POST",
-      headers: request.headers,
-      body: JSON.stringify(clean),
-    })
-    const response=await safeForward(cleanRequest, clean)
-    if(response.ok){
-      const created=await response.clone().json().catch(()=>null)
-      const createdId=typeof created?.user?.id==="string"?created.user.id:null
-      if(createdId&&normalizedEmail){
-        await db.transaction(async tx=>{
-          const [row]=await tx.select({id:user.id}).from(user).where(and(eq(user.id,createdId),eq(user.email,normalizedEmail))).limit(1)
-          if(!row)throw Error("Consent identity mismatch")
-          await tx.insert(userAgreement).values({userId:createdId,agreedToTerms:true,agreedToPrivacy:true})
-          await tx.update(user).set({acceptedTerms:true,acceptedPrivacyPolicy:true,acceptedLegalVersion:"1.0",acceptedAt:new Date()}).where(eq(user.id,createdId))
-        }).catch(()=>console.warn("[Auth] Legal consent persistence failed; manual review required."))
-      }
-    }
-    return response
-  }
-
-  // ── Send OTP ──────────────────────────────────────────────────
-  if ((path === "/api/auth/email-otp/send-verification-otp" || path === "/api/auth/email-otp/request-password-reset") && normalizedEmail) {
-    const rateLimitResponse2 = await enforceRateLimit(`auth:send-otp:${ip}`, 3, 60_000)
-    if (rateLimitResponse2) return rateLimitResponse2
-
-    const otpType: string = body.type || (path.includes("request-password-reset") ? "forget-password" : "")
-    const found = await findUserByEmail(normalizedEmail)
-
-    if (otpType === "email-verification") {
-      if (!found) {
-        return error("No account found for this email. Please sign up first.", 404)
-      }
-      if (found.emailVerified) {
-        return error("This email is already verified. Please sign in instead.", 409)
-      }
-    } else if (otpType === "forget-password" || otpType === "password-reset") {
-      if (!found) {
-        return json({ message: "If the account exists, you will receive a password reset code." }, 200)
-      }
-    }
-
-    // Forward to better-auth which handles OTP generation + email
-    return safeForward(request, body)
-  }
-
-  // ── Verify OTP ────────────────────────────────────────────────
-  if (path === "/api/auth/email-otp/verify-email" && normalizedEmail) {
-    const rateLimitResponse3 = await enforceRateLimit(`auth:verify-otp:${ip}`, 10, 60_000)
-    if (rateLimitResponse3) return rateLimitResponse3
-
-    const found = await findUserByEmail(normalizedEmail)
-    if (!found) {
-      return error("No account found for this email. Please sign up first.", 404)
-    }
-    return safeForward(request, body)
-  }
-
-  // ── Default ───────────────────────────────────────────────────
-  return safeForward(request, body)
-}
-
-async function safeForward(request: Request, body?: Record<string, any>): Promise<Response> {
   try {
-    const delivery = { failed: false }
-    const response = await otpDelivery.run(delivery, () => betterHandler.POST(request))
-    if (delivery.failed) { securityEvent("auth_service_unavailable"); return error("Email delivery is temporarily unavailable. Please try again.", 503) }
-    if (!response.ok) {
-      const cloned = response.clone()
-      const resBody = await cloned.json().catch(() => ({}))
-      const msg = String((resBody as Record<string, unknown>)?.message || (resBody as Record<string, unknown>)?.error || "Request failed.")
-      if (response.status >= 500) {
-        securityEvent("auth_service_unavailable")
-        return error("Authentication is temporarily unavailable. Please try again.", 503)
-      }
-      if (response.status === 422 || response.status === 409) {
-        return error("An account with this email already exists. Please sign in instead.", 409)
-      }
-      return error(msg, response.status)
+    const ip = clientIp(req)
+    const limited = await enforceRateLimit(`auth:post:${ip}`, 30, 60_000)
+    if (limited) return limited
+    if (path === "/callback/apple") {
+      // Bound the callback as well; provider callbacks use form-encoded data.
+      const raw = await boundedForm(req, 32768)
+      if (!raw) return error("Invalid callback.", 400)
+      return noStore(await betterHandler.POST(raw))
+    }
+    if (!req.body && (path === "/sign-out" || path === "/get-session"))
+      return noStore(await betterHandler.POST(req))
+    const parsed = await readJson(req,z.object({email:z.string().trim().email().max(254).transform(v=>v.toLowerCase()).optional()}).passthrough(),32768)
+    if (!parsed.ok) return parsed.response
+    const body = parsed.data
+    const email = body.email
+    const identityRoute = path === "/sign-up/email" || path === "/sign-in/email" || path.startsWith("/email-otp/")
+    if (identityRoute) {
+      if (!email) return error("Enter a valid email address.",400)
+      const key=createHash("sha256").update(email).digest("hex")
+      const quota=await enforceRateLimit(`auth:identity:${key}:${path}`,path.includes("request-password")?4:10,15*60_000)
+      if(quota)return quota
     }
 
-    // Record auth activity event if applicable
-    const url = new URL(request.url)
-    const p = url.pathname
-    const reqEmail = body?.email as string | undefined
-    if (reqEmail) {
-      if (p.endsWith("/sign-in/email")) {
-        const found = await findUserByEmail(reqEmail)
-        if (found) {
-          await db.insert(activityLog).values({
-            userId: found.id,
-            type: "auth",
-            title: "Signed in to Lumora AI",
-            href: "/dashboard",
-          }).catch(() => {})
-        }
-      } else if (p.endsWith("/reset-password") || p.endsWith("/change-password")) {
-        const found = await findUserByEmail(reqEmail)
-        if (found) {
-          await db.insert(activityLog).values({
-            userId: found.id,
-            type: "auth",
-            title: "Changed account password",
-            href: "/profile",
-          }).catch(() => {})
-        }
+    if (path === "/sign-up/email") {
+      if (body.agreedToLegal!==true || body.acceptedTerms!==true || body.acceptedPrivacyPolicy!==true)
+        return error("You must accept the Terms & Conditions and Privacy Policy.",400)
+      const name=z.string().trim().min(2).max(100).safeParse(body.name)
+      if(!name.success)return error("Enter your full name.",400)
+      const cap=await enforceRateLimit(`auth:signup:${ip}`,5,60_000);if(cap)return cap
+      if(await findUser(email!))return genericSignup()
+      // Never forward a client-selected password or arbitrary profile/callback fields.
+      const response=await betterHandler.POST(forwardRequest(req,{email,name:name.data,password:signupPlaceholder()}))
+      if(!response.ok){
+        if(response.status===409||response.status===422)return genericSignup()
+        return error("Could not create account. Please try again.",response.status>=500?503:400)
+      }
+      const created=await response.json().catch(()=>null)
+      const row=await findUser(email!)
+      if(row&&!row.emailVerified&&row.id===created?.user?.id){
+        await db.transaction(async tx=>{
+          await tx.insert(userAgreement).values({userId:row.id,agreedToTerms:true,agreedToPrivacy:true})
+          await tx.update(user).set({acceptedTerms:true,acceptedPrivacyPolicy:true,acceptedLegalVersion:"1.0",acceptedAt:new Date()}).where(eq(user.id,row.id))
+        })
+      }
+      return genericSignup()
+    }
+    let activation=false
+    if(path==="/email-otp/request-password-reset"){
+      const cap=await enforceRateLimit(`auth:send-otp:${ip}`,3,60_000);if(cap)return cap
+      const found=await findUser(email!)
+      if(!found)return genericCode()
+      activation=!found.emailVerified
+    }
+    if(path==="/email-otp/reset-password"){
+      const found=await findUser(email!)
+      // Do not activate a legacy account which has an unverified linked identity.
+      if(found&&!found.emailVerified){
+        const [linked]=await db.select({id:account.id}).from(account).where(and(eq(account.userId,found.id),ne(account.providerId,"credential"))).limit(1)
+        if(linked)return error("Please contact support to recover this account.",403)
       }
     }
-
-    return response
-  } catch (e) {
-    const err = e as any
-    // Better Auth's verifyPassword throws "Invalid password hash" (not a 401)
-    // when a stored credential is in an incompatible format. That must surface
-    // as a normal auth failure, not a generic 500 "internal error".
-    if (err?.message === "Invalid password hash") {
-      console.warn("[AUTH] incompatible stored password hash for sign-in; returning 401")
-      return error("Invalid email or password", 401)
+    const delivery={failed:false,activation}
+    const response=await otpDelivery.run(delivery,()=>betterHandler.POST(forwardRequest(req,body)))
+    if(delivery.failed){securityEvent("auth_service_unavailable");return error("Email delivery is temporarily unavailable. Please try again.",503)}
+    if(path==="/email-otp/request-password-reset"&&response.ok)return genericCode()
+    if(!response.ok){
+      if(response.status>=500)return error("Authentication is temporarily unavailable. Please try again.",503)
+      if(path==="/sign-in/email")return error("Invalid email or password. If your account isn’t activated, use the email verification or password reset link.",401)
+      if(path==="/email-otp/reset-password"||path==="/email-otp/check-verification-otp")return error("Invalid or expired code, or password does not meet the requirements.",400)
+      return error("Authentication request failed. Please try again.",response.status)
     }
-    console.error("[AUTH] request failed", { name: err?.name || "Error" })
-    return error("An internal error occurred. Please try again.", 500)
-  }
+    if(email&&(path==="/sign-in/email"||path==="/email-otp/reset-password")){
+      const found=await findUser(email)
+      if(found?.emailVerified)await db.insert(activityLog).values({userId:found.id,type:"auth",title:path==="/sign-in/email"?"Signed in to Lumora AI":"Changed account password",href:path==="/sign-in/email"?"/dashboard":"/profile"}).catch(()=>{})
+    }
+    return noStore(response)
+  }catch{securityEvent("auth_service_unavailable");return error("Authentication is temporarily unavailable. Please try again.",503)}
+}
+
+async function boundedForm(req: Request, max: number) {
+  if(!req.body||!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded"))return null
+  const reader=req.body.getReader(), chunks:Uint8Array[]=[]
+  let size=0
+  try{
+    while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){void reader.cancel().catch(()=>{});return null}chunks.push(value)}
+    const headers=new Headers(req.headers);headers.delete("content-length")
+    return new Request(req.url,{method:"POST",headers,body:Buffer.concat(chunks)})
+  }finally{reader.releaseLock()}
 }

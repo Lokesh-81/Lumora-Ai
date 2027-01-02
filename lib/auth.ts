@@ -5,6 +5,7 @@ import { betterAuth } from "better-auth"
 import { emailOTP } from "better-auth/plugins"
 import { pool } from "@/lib/db"
 import { sendOtpEmail } from "@/lib/email"
+import { EMAIL_PASSWORD_POLICY, DISABLED_AUTH_PATHS } from "./auth-policy"
 
 const socialProviders: Record<string, unknown> = {}
 
@@ -105,20 +106,18 @@ const TRUSTED_ORIGINS = [...trustedOriginSet]
 
 // Better Auth catches delivery errors internally. Track delivery per request so
 // the HTTP wrapper can distinguish an SMTP failure from a successful send.
-export const otpDelivery = new AsyncLocalStorage<{ failed: boolean }>()
+export const otpDelivery = new AsyncLocalStorage<{ failed: boolean; activation?: boolean }>()
 
 const _auth = betterAuth({
   database: pool,
   secret: BETTER_AUTH_SECRET,
   baseURL: RESOLVED_BASE_URL,
-  emailAndPassword: {
-    enabled: true,
-    autoSignIn: false,
-    revokeSessionsOnPasswordReset: true,
-  },
+  emailAndPassword: EMAIL_PASSWORD_POLICY,
+  disabledPaths: DISABLED_AUTH_PATHS,
+  account: { accountLinking: { requireLocalEmailVerified: true, allowDifferentEmails: false } },
   emailVerification: {
     sendOnSignUp: false,
-    autoSignInAfterVerification: true,
+    autoSignInAfterVerification: false,
   },
   socialProviders,
   plugins: [
@@ -130,7 +129,7 @@ const _auth = betterAuth({
       expiresIn: 300,
       sendVerificationOnSignUp: false,
       async sendVerificationOTP({ email, otp, type }) {
-        const emailType = type === "forget-password" ? "reset" : "verification"
+        const emailType = type === "forget-password" && !otpDelivery.getStore()?.activation ? "reset" : "verification"
         try {
           const result = await sendOtpEmail({ email, otp, type: emailType })
           if (!result.success) throw new Error("OTP email delivery unavailable")
@@ -146,19 +145,12 @@ const _auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
+    cookieCache: { enabled: false },
   },
-  ...(process.env.NODE_ENV === "development"
-    ? {
-        advanced: {
-          defaultCookieAttributes: {
-            // Keep secure cross-site cookies for supported preview/embedded
-            // development environments; production uses Better Auth defaults.
-            sameSite: "none" as const,
-            secure: true,
-          },
-        },
-      }
-    : {}),
+  advanced: {
+    useSecureCookies: process.env.NODE_ENV === "production" || RESOLVED_BASE_URL.startsWith("https:"),
+    defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
+  },
 })
 
 export const auth = _auth

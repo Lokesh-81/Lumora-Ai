@@ -27,6 +27,6 @@ export async function GET(req: Request) {
   const symbol=parsed.data.toUpperCase()
   const range = searchParams.get("range") ?? "1mo"
   if(!Object.hasOwn(RANGE_INTERVAL,range))return noStoreError("Invalid range")
-  const interval=RANGE_INTERVAL[range],ttl=range==="1d"?60:300
+  const interval=RANGE_INTERVAL[range],ttl=range==="1d"?180:600
   try{const candles=await cachedPublic("chart",JSON.stringify([symbol,range]),ttl,()=>getChart(symbol,range,interval));return publicData({candles},ttl)}catch{return noStoreError("Chart temporarily unavailable.",503)}
 }

@@ -4,7 +4,7 @@ import Link from "next/link"
 import { motion } from "motion/react"
 import { ThemeToggle } from "./theme-toggle"
 import { AccountMenu } from "./auth/account-menu"
-import { useSession } from "@/lib/auth-client"
+import { useSessionHint } from "@/lib/session-hint"
 import { LumoraMark } from "./lumora-mark"
 
 const LINKS = [
@@ -14,7 +14,8 @@ const LINKS = [
 ]
 
 export function LandingNav() {
-  const { data: session, isPending } = useSession()
+  const knownSession = useSessionHint()
+  const isPending = false
 
   return (
     <motion.header
@@ -35,7 +36,7 @@ export function LandingNav() {
         <div className="flex items-center gap-1.5">
           {isPending ? (
             <div className="h-9 w-9 animate-pulse rounded-full bg-white/5" />
-          ) : session?.user ? (
+          ) : knownSession ? (
             <AccountMenu />
           ) : (
             <>

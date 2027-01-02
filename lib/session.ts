@@ -1,3 +1,5 @@
+import "server-only"
+import { getSessionCookie } from "better-auth/cookies"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
 import { db } from "@/lib/db"
@@ -17,7 +19,9 @@ import { cache } from "react"
  *  fix for the profile Server Component crash, not an error we swallow blindly. */
 export const getSession = cache(async function getSession() {
   try {
-    return await auth.api.getSession({ headers: await headers() })
+    const requestHeaders = await headers()
+    if (!getSessionCookie(requestHeaders)) return null
+    return await auth.api.getSession({ headers: requestHeaders })
   } catch {
     return null
   }
@@ -26,7 +30,7 @@ export const getSession = cache(async function getSession() {
 /** Returns the current user, or null if unauthenticated. */
 export async function getCurrentUser() {
   const session = await getSession()
-  return session?.user ?? null
+  return session?.user?.emailVerified ? session.user : null
 }
 
 /** Returns the current user id, throwing if unauthenticated. Use in actions. */
@@ -39,7 +43,7 @@ export async function getUserId() {
 /** Returns the full DB user row (including extended profile columns), or null. */
 export async function getFullUser() {
   const session = await getSession()
-  if (!session?.user) return null
+  if (!session?.user?.emailVerified) return null
   try {
     const [row] = await db
       .select()

@@ -11,7 +11,7 @@ import {
 } from "lucide-react"
 import { AccountMenu } from "./auth/account-menu"
 import { ThemeToggle } from "./theme-toggle"
-import { useSession } from "@/lib/auth-client"
+import { useSessionHint } from "@/lib/session-hint"
 import { LumoraMark } from "./lumora-mark"
 
 type NavItem = { label: string; href: string; description: string; icon: LucideIcon }
@@ -75,7 +75,8 @@ function ItemLink({ item, pathname, close, featured = false }: { item: NavItem; 
 }
 
 export function Navbar({ terminalHref }: { terminalHref?: string } = {}) {
-  const { data: session, isPending } = useSession()
+  const knownSession = useSessionHint()
+  const isPending = false
   const pathname = usePathname()
   const [openGroup, setOpenGroup] = useState<string | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -88,7 +89,7 @@ export function Navbar({ terminalHref }: { terminalHref?: string } = {}) {
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const focusGroup = useRef<string | null>(null)
-  const terminal = terminalHref ?? (session?.user ? "/dashboard" : "/markets")
+  const terminal = terminalHref ?? (knownSession ? "/dashboard" : "/markets")
 
   function clearTimers() {
     if (closeTimer.current) clearTimeout(closeTimer.current)
@@ -226,7 +227,7 @@ export function Navbar({ terminalHref }: { terminalHref?: string } = {}) {
           </button>
           <span className="lumora-nav-separator" aria-hidden="true" />
           <ThemeToggle />
-          {session?.user ? <AccountMenu /> : !isPending ? <Link href="/sign-in" prefetch={false} className="lumora-signin">Sign in</Link> : null}
+          {knownSession ? <AccountMenu /> : !isPending ? <Link href="/sign-in" prefetch={false} className="lumora-signin">Sign in</Link> : null}
           <Link href={terminal} prefetch={false} className="lumora-terminal" onClick={closeMenus}>
             <span>Open terminal</span><ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />
           </Link>
@@ -253,7 +254,7 @@ export function Navbar({ terminalHref }: { terminalHref?: string } = {}) {
             <a href={pathname==="/"?"#how":"/#how"} className="lumora-mobile-guide" onClick={closeMenus}>How to use<ArrowUpRight size={18} aria-hidden="true" /></a>
           </div>
           <div className="lumora-mobile-actions">
-            {!session?.user && <Link href="/sign-in" prefetch={false} onClick={closeMenus}>Sign in</Link>}
+            {!knownSession && <Link href="/sign-in" prefetch={false} onClick={closeMenus}>Sign in</Link>}
             <Link href={terminal} prefetch={false} className="lumora-terminal" onClick={closeMenus}>Open terminal<ArrowUpRight size={16} aria-hidden="true"/></Link>
           </div>
         </nav>

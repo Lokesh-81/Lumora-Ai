@@ -8,11 +8,11 @@ import { z } from "zod"
 export const runtime="nodejs"
 export const maxDuration=30
 const schema=z.enum(["IN","US","GB","JP","GLOBAL"])
-async function market(region:Region){const config=REGION_CONFIG[region];return cachedPublic("region-summary",region,60,async()=>{const quotes=await getQuotes(config.watchlist,{withFundamentals:false});return quotes.map(q=>({symbol:q.symbol,name:displayName(q.symbol,q.name),price:q.price,changePercent:q.changePercent}))})}
+async function market(region:Region){const config=REGION_CONFIG[region];return cachedPublic("region-summary",region,180,async()=>{const quotes=await getQuotes(config.watchlist,{withFundamentals:false});return quotes.map(q=>({symbol:q.symbol,name:displayName(q.symbol,q.name),price:q.price,changePercent:q.changePercent}))})}
 export async function GET(req:Request){
  const limit=await enforceRateLimit(`summary:${clientIp(req)}`,20,60000);if(limit)return limit
  const parsed=schema.safeParse((new URL(req.url).searchParams.get("region")||"GLOBAL").toUpperCase());if(!parsed.success)return noStoreError("Invalid region")
- try{const movers=await market(parsed.data);return publicData({summary:"",movers,region:parsed.data,analyzed:false},60)}catch{return noStoreError("Market data temporarily unavailable.",503)}
+ try{const movers=await market(parsed.data);return publicData({summary:"",movers,region:parsed.data,analyzed:false},180)}catch{return noStoreError("Market data temporarily unavailable.",503)}
 }
 export async function POST(req:Request){
  const caller=await verifiedAiUser(req);if(caller.response)return caller.response

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { motion, AnimatePresence } from "motion/react"
+import { setSessionHint } from "@/lib/session-hint"
 import { authClient } from "@/lib/auth-client"
 import { GoogleIcon, YahooIcon, AppleIcon } from "./provider-icons"
 import { Loader2, Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react"
@@ -28,6 +29,7 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
   const [oauthLoading, setOauthLoading] = useState<Provider | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [resetSuccess, setResetSuccess] = useState(false)
+  const [rememberMe, setRememberMe] = useState(true)
   const [agreedToLegal, setAgreedToLegal] = useState(false)
 
   useEffect(() => {
@@ -54,8 +56,8 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
       setLoading(false)
       return
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters")
+    if (!isSignUp && !password.length) {
+      setError("Enter your password")
       setLoading(false)
       return
     }
@@ -69,7 +71,7 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
     try {
       if (isSignUp) {
         const result = await (authClient.signUp.email as any)({
-          email, password, name, agreedToLegal: true, acceptedTerms: true,
+          email, password: "setup-required", name, agreedToLegal: true, acceptedTerms: true,
           acceptedPrivacyPolicy: true, acceptedLegalVersion: "1.0",
         })
         if (result.error) {
@@ -77,14 +79,16 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
           const isDuplicate = (result.error as Record<string, unknown>).status === 409 || String(errMsg).toLowerCase().includes("already exists")
           throw new Error(isDuplicate ? "An account with this email already exists" : String(errMsg))
         }
-        router.push(`/verify-email?email=${encodeURIComponent(email)}`)
+        try { sessionStorage.setItem("lumora:activation-email", email.trim().toLowerCase()) } catch {}
+        router.push("/verify-email")
       } else {
-        const result = await authClient.signIn.email({ email, password })
+        const result = await authClient.signIn.email({ email, password, rememberMe })
         if (result.error) {
           const errMsg = (result.error as Record<string, unknown>).message || (result.error as Record<string, unknown>).error || "Invalid email or password"
           throw new Error(String(errMsg))
         }
-        window.location.assign("/")
+        setSessionHint(true)
+        window.location.replace("/dashboard")
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong")
@@ -97,7 +101,7 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
     setOauthLoading(provider)
     setError(null)
     try {
-      await authClient.signIn.social({ provider, callbackURL: "/" })
+      await authClient.signIn.social({ provider, callbackURL: "/dashboard" })
     } catch {
       setError("OAuth sign-in failed. Please try again.")
     } finally {
@@ -191,11 +195,10 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
             <label className="field__label">Email address</label>
           </div>
 
-          <div className="field">
+          {!isSignUp && <div className="field">
             <input
               type={showPassword ? "text" : "password"}
               required
-              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder=" "
@@ -212,7 +215,7 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
             >
               {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             </button>
-          </div>
+          </div>}
 
           {isSignUp && (
             <label className="flex items-start gap-2.5 cursor-pointer">
@@ -233,10 +236,10 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
           )}
 
           {!isSignUp && (
-            <div className="flex items-center justify-center gap-2 pt-1 text-xs" style={{ color: "var(--text-tertiary)" }}>
-              <span className="inline-block h-1 w-1 rounded-full" style={{ background: "var(--gold)" }} />
-              Bank-grade encryption keeps your data private
-            </div>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)} style={{accentColor:"var(--gold)"}} />
+              Keep me signed in for 7 days (trusted devices only)
+            </label>
           )}
 
           <AnimatePresence>
@@ -272,7 +275,7 @@ export function AuthForm({ mode, enabledProviders }: { mode: "sign-in" | "sign-u
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : isSignUp ? (
-              "Create account"
+              "Continue to verification"
             ) : (
               "Sign in"
             )}
